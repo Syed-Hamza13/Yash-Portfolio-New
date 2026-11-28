@@ -64,40 +64,54 @@ export default function Navbar() {
 
           {/* Desktop Navigation */}
           <nav className="hidden md:flex items-center">
-            <div className={cn(
-              'flex items-center gap-1 rounded-full p-1 transition-colors duration-300',
-              scrolled || !isHome ? 'bg-ink/5' : 'bg-white/15 backdrop-blur-md'
-            )}>
-              {navItems.map((item) => {
-                const isActive = item.href === '/'
-                  ? location.pathname === '/'
-                  : location.pathname.startsWith(item.href)
+            <div
+              className={cn(
+                'relative p-1 rounded-full transition-colors duration-300',
+                scrolled || !isHome
+                  ? 'bg-ink/5 border border-ink/5 shadow-inner'
+                  : 'bg-white/15 backdrop-blur-md border border-white/20 shadow-sm'
+              )}
+            >
+              <div className="relative flex items-center">
+                {/* Sliding Segmented Toggle Pill */}
+                <motion.div
+                  className={cn(
+                    'absolute top-0 bottom-0 left-0 w-1/2 rounded-full shadow-sm pointer-events-none transition-colors duration-300',
+                    scrolled || !isHome ? 'bg-ink' : 'bg-white'
+                  )}
+                  initial={false}
+                  animate={{
+                    x: `${(location.pathname === '/' ? 0 : 1) * 100}%`,
+                  }}
+                  transition={{
+                    type: 'spring',
+                    stiffness: 420,
+                    damping: 32,
+                    mass: 0.8,
+                  }}
+                />
 
-                return (
-                  <Link
-                    key={item.href}
-                    to={item.href}
-                    className={cn(
-                      'relative px-5 py-2 text-sm font-medium rounded-full transition-colors duration-300',
-                      isActive
-                        ? scrolled || !isHome ? 'text-white' : 'text-ink'
-                        : scrolled || !isHome ? 'text-ink/70 hover:text-ink' : 'text-white/80 hover:text-white'
-                    )}
-                  >
-                    {isActive && (
-                      <motion.span
-                        layoutId="nav-indicator"
-                        className={cn(
-                          'absolute inset-0 rounded-full',
-                          scrolled || !isHome ? 'bg-ink' : 'bg-white'
-                        )}
-                        transition={{ type: 'spring', bounce: 0.2, duration: 0.5 }}
-                      />
-                    )}
-                    <span className="relative z-10">{item.label}</span>
-                  </Link>
-                )
-              })}
+                {navItems.map((item) => {
+                  const isActive = item.href === '/'
+                    ? location.pathname === '/'
+                    : location.pathname.startsWith(item.href)
+
+                  return (
+                    <Link
+                      key={item.href}
+                      to={item.href}
+                      className={cn(
+                        'relative z-10 w-24 sm:w-28 py-2 text-center text-sm font-medium rounded-full select-none transition-colors duration-200',
+                        isActive
+                          ? scrolled || !isHome ? 'text-white' : 'text-ink'
+                          : scrolled || !isHome ? 'text-ink/70 hover:text-ink' : 'text-white/80 hover:text-white'
+                      )}
+                    >
+                      {item.label}
+                    </Link>
+                  )
+                })}
+              </div>
             </div>
           </nav>
 

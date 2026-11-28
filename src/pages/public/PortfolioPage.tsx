@@ -1,7 +1,5 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useCallback } from 'react'
 import { Helmet } from 'react-helmet-async'
-import { getPublishedProjects } from '@/services/projects'
-import type { Project } from '@/types'
 import ImageLightbox from '@/components/portfolio/ImageLightbox'
 
 // Category Section Definition interface
@@ -170,7 +168,6 @@ const UI_CATEGORIES: CategorySection[] = [
 
 export default function PortfolioPage() {
   const [activeTab, setActiveTab] = useState<'ALL' | 'POSTS' | 'STORIES' | 'REELS' | 'THUMBNAILS'>('ALL')
-  const [dbProjects, setDbProjects] = useState<Project[]>([])
 
   // Lightbox state
   const [lightboxOpen, setLightboxOpen] = useState(false)
@@ -179,12 +176,6 @@ export default function PortfolioPage() {
   const [originRect, setOriginRect] = useState<DOMRect | null>(null)
   const [activeItemId, setActiveItemId] = useState<string | null>(null)
 
-  console.log('[MONITOR] PortfolioPage RENDER', { activeItemId, lightboxOpen, lightboxIndex })
-
-  useEffect(() => {
-    getPublishedProjects().then(setDbProjects).catch(console.error)
-  }, [])
-
   const openLightbox = useCallback((items: PortfolioItem[], index: number, e?: React.MouseEvent<HTMLElement>) => {
     if (e) {
       e.preventDefault()
@@ -192,11 +183,8 @@ export default function PortfolioPage() {
     }
     const item = items[index]
     const cardEl = document.getElementById(`portfolio-card-${item.id}`)
-    const rect = cardEl ? cardEl.getBoundingClientRect() : null
-    console.log('[MONITOR] openLightbox CLICKED', {
-      itemId: item.id,
-      rect: rect ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height } : null
-    })
+    const imgEl = cardEl?.querySelector('img') || cardEl
+    const rect = imgEl ? imgEl.getBoundingClientRect() : null
 
     setLightboxItems(items)
     setLightboxIndex(index)
@@ -347,7 +335,7 @@ export default function PortfolioPage() {
               key={item.id}
               id={`portfolio-card-${item.id}`}
               onClick={(e) => openLightbox(UI_CATEGORIES[0].items, idx, e)}
-              className={`group block rounded-3xl overflow-hidden bg-[#121320] border border-white/10 p-3 hover:border-amber-400/50 hover:shadow-xl transition-[border-color,box-shadow,transform] duration-300 will-change-transform text-left cursor-pointer ${
+              className={`group block rounded-3xl overflow-hidden bg-[#121320] border border-white/10 p-3 hover:border-amber-400/50 hover:shadow-xl transition-[border-color,box-shadow,transform,opacity] duration-200 text-left cursor-pointer ${
                 activeItemId === item.id ? 'opacity-0 pointer-events-none' : 'opacity-100'
               }`}
             >
@@ -407,29 +395,23 @@ export default function PortfolioPage() {
           </span>
         </div>
 
-        {/* 3x2 Grid of Tall Brand System Boards */}
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
+        {/* 3x2 Grid of Compact, Balanced Brand System Boards */}
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-7 max-w-5xl mx-auto">
           {UI_CATEGORIES[1].items.map((item, idx) => (
             <button
               key={item.id}
               id={`portfolio-card-${item.id}`}
               onClick={(e) => openLightbox(UI_CATEGORIES[1].items, idx, e)}
-              className={`group block rounded-3xl overflow-hidden bg-[#121320] border border-white/10 p-3 hover:border-amber-400/50 hover:shadow-2xl transition-[border-color,box-shadow,transform] duration-300 will-change-transform text-left cursor-pointer ${
+              className={`group block rounded-3xl overflow-hidden bg-[#121320] border border-white/10 p-2 sm:p-2.5 hover:border-amber-400/50 hover:shadow-2xl transition-[border-color,box-shadow,transform,opacity] duration-200 text-left cursor-pointer ${
                 activeItemId === item.id ? 'opacity-0 pointer-events-none' : 'opacity-100'
               }`}
             >
-              <div className="aspect-[3/5] rounded-2xl overflow-hidden bg-black/40 relative">
+              <div className="aspect-[745/1330] rounded-2xl overflow-hidden bg-black/40 relative">
                 <img
                   src={item.image}
                   alt={item.title}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                  className="w-full h-full object-contain group-hover:scale-102 transition-transform duration-500"
                 />
-              </div>
-              <div className="mt-4 px-2 flex items-center justify-between text-xs font-mono">
-                <span className="text-white/60 tracking-wider text-[11px]">{item.subtag}</span>
-                <span className="px-2.5 py-0.5 rounded-full bg-amber-400 text-ink text-[10px] font-bold">
-                  {item.tag}
-                </span>
               </div>
             </button>
           ))}
@@ -473,13 +455,13 @@ export default function PortfolioPage() {
         </div>
 
         {/* 4x4 Grid of Phone/Post Frames */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6 max-w-6xl mx-auto">
           {UI_CATEGORIES[2].items.map((item, idx) => (
             <button
               key={item.id}
               id={`portfolio-card-${item.id}`}
               onClick={(e) => openLightbox(UI_CATEGORIES[2].items, idx, e)}
-              className={`group block rounded-3xl overflow-hidden bg-[#121320] border border-white/10 p-2 sm:p-3 hover:border-amber-400/50 hover:shadow-xl transition-[border-color,box-shadow,transform] duration-300 will-change-transform text-left cursor-pointer ${
+              className={`group block rounded-3xl overflow-hidden bg-[#121320] border border-white/10 p-2 sm:p-3 hover:border-amber-400/50 hover:shadow-xl transition-[border-color,box-shadow,transform,opacity] duration-200 text-left cursor-pointer ${
                 activeItemId === item.id ? 'opacity-0 pointer-events-none' : 'opacity-100'
               }`}
             >
@@ -558,7 +540,7 @@ export default function PortfolioPage() {
               key={item.id}
               id={`portfolio-card-${item.id}`}
               onClick={(e) => openLightbox(UI_CATEGORIES[3].items, idx, e)}
-              className={`group block rounded-3xl overflow-hidden bg-[#121320] border border-white/10 p-3 hover:border-amber-400/50 hover:shadow-2xl transition-[border-color,box-shadow,transform] duration-300 will-change-transform text-left cursor-pointer ${
+              className={`group block rounded-3xl overflow-hidden bg-[#121320] border border-white/10 p-3 hover:border-amber-400/50 hover:shadow-2xl transition-[border-color,box-shadow,transform,opacity] duration-200 text-left cursor-pointer ${
                 activeItemId === item.id ? 'opacity-0 pointer-events-none' : 'opacity-100'
               }`}
             >
@@ -619,24 +601,24 @@ export default function PortfolioPage() {
         </div>
 
         {/* 4x2 Grid of Product Module Cards */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6 max-w-5xl mx-auto">
           {UI_CATEGORIES[4].items.map((item, idx) => (
             <button
               key={item.id}
               id={`portfolio-card-${item.id}`}
               onClick={(e) => openLightbox(UI_CATEGORIES[4].items, idx, e)}
-              className={`group block rounded-3xl overflow-hidden bg-[#121320] border border-white/10 p-2 sm:p-3 hover:border-amber-400/50 hover:shadow-xl transition-[border-color,box-shadow,transform] duration-300 will-change-transform text-left cursor-pointer ${
+              className={`group block rounded-3xl overflow-hidden bg-[#121320] border border-white/10 p-2 sm:p-2.5 hover:border-amber-400/50 hover:shadow-xl transition-[border-color,box-shadow,transform,opacity] duration-200 text-left cursor-pointer ${
                 activeItemId === item.id ? 'opacity-0 pointer-events-none' : 'opacity-100'
               }`}
             >
-              <div className="aspect-[9/16] rounded-2xl overflow-hidden bg-black relative">
+              <div className="aspect-[570/980] rounded-2xl overflow-hidden bg-black relative">
                 <img
                   src={item.image}
                   alt={item.title}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                  className="w-full h-full object-contain group-hover:scale-102 transition-transform duration-500"
                 />
               </div>
-              <div className="mt-3 px-2 flex items-center justify-between text-xs font-mono">
+              <div className="mt-2.5 px-1.5 flex items-center justify-between text-xs font-mono">
                 <span className="text-white/60 tracking-wider text-[11px]">{item.subtag}</span>
                 <span className="px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 text-[10px] font-bold">
                   {item.tag}
@@ -692,7 +674,7 @@ export default function PortfolioPage() {
               key={item.id}
               id={`portfolio-card-${item.id}`}
               onClick={(e) => openLightbox(UI_CATEGORIES[5].items, idx, e)}
-              className={`group block w-full rounded-3xl overflow-hidden bg-[#121320] border border-white/10 p-3 sm:p-4 hover:border-amber-400/50 hover:shadow-2xl transition-[border-color,box-shadow,transform] duration-300 will-change-transform text-left cursor-pointer ${
+              className={`group block w-full rounded-3xl overflow-hidden bg-[#121320] border border-white/10 p-3 sm:p-4 hover:border-amber-400/50 hover:shadow-2xl transition-[border-color,box-shadow,transform,opacity] duration-200 text-left cursor-pointer ${
                 activeItemId === item.id ? 'opacity-0 pointer-events-none' : 'opacity-100'
               }`}
             >

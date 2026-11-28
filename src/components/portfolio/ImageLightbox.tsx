@@ -19,20 +19,9 @@ interface ImageLightboxProps {
   onExited?: () => void
 }
 
-interface FlipTransform {
-  x: number
-  y: number
-  scaleX: number
-  scaleY: number
-  borderRadius: string
-}
-
-// Critically-damped ease-out curve — mathematically cannot overshoot (no spring bounce).
 const FLIP_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1]
-const OPEN_DURATION = 0.5
-const CLOSE_DURATION = 0.4
-const SOURCE_RADIUS = '24px'
-const TARGET_RADIUS = '14px'
+const OPEN_DURATION = 0.4
+const CLOSE_DURATION = 0.32
 
 export default function ImageLightbox({
   isOpen,
@@ -45,23 +34,20 @@ export default function ImageLightbox({
 }: ImageLightboxProps) {
   const [direction, setDirection] = useState(0)
   const openTimeRef = useRef(0)
+  // Firefox re-rasterizes backdrop-filter / shadows / 3D-layered elements on
+  // every frame of a concurrent transform animation, which strobes. Heavy
+  // paint effects are therefore only enabled once the overlay is idle.
+  const [idleFx, setIdleFx] = useState(false)
 
   const currentItem = items[currentIndex]
 
-  console.log('[MONITOR] ImageLightbox RENDER', { isOpen, currentIndex, currentItemId: currentItem?.id, originRect })
-
-  /* ------------------------------------------------------------------ */
-  /* Preload only the immediate neighbours — one image in the DOM at a  */
-  /* time, decoded asynchronously in the background (zero main-thread   */
-  /* decode stalls).                                                     */
-  /* ------------------------------------------------------------------ */
+  // Preload immediate neighbors
   useEffect(() => {
     if (!isOpen) return
     for (const i of [currentIndex - 1, currentIndex + 1]) {
       const neighbor = items[i]
       if (neighbor) {
         const img = new Image()
-        img.decoding = 'async'
         img.src = neighbor.image
       }
     }
@@ -82,10 +68,34 @@ export default function ImageLightbox({
   }, [currentIndex, onNavigate])
 
   useEffect(() => {
-    if (isOpen) openTimeRef.current = performance.now()
+    if (isOpen) {
+      openTimeRef.current = performance.now()
+      document.body.style.overflow = 'hidden'
+    }
   }, [isOpen])
 
-  // Guard against an accidental close fired by the same gesture that opened the lightbox.
+  useEffect(() => {
+    if (!isOpen) {
+      setIdleFx(false)
+      return
+    }
+    const t = window.setTimeout(() => setIdleFx(true), OPEN_DURATION * 1000 + 60)
+    return () => window.clearTimeout(t)
+  }, [isOpen])
+
+  // When exit animation finishes completely, restore body overflow and notify parent
+  const handleExitComplete = useCallback(() => {
+    document.body.style.overflow = ''
+    onExited?.()
+  }, [onExited])
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      document.body.style.overflow = ''
+    }
+  }, [])
+
   const handleBackdropClick = useCallback(() => {
     if (performance.now() - openTimeRef.current < 350) return
     onClose()
@@ -102,31 +112,35 @@ export default function ImageLightbox({
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [isOpen, onClose, goNext, goPrev])
 
-  // scrollbar-gutter: stable is set on <html> in index.css, so this does not shift layout.
-  useEffect(() => {
-    if (isOpen) document.body.style.overflow = 'hidden'
-    else document.body.style.overflow = ''
-    return () => {
-      document.body.style.overflow = ''
-    }
-  }, [isOpen])
-
-  /* ------------------------------------------------------------------ */
-  /* FLIP geometry                                                      */
-  /* ------------------------------------------------------------------ */
-
-  // Target box: centered in the viewport, aspect ratio taken from the source card.
+  // Target Box: Centered, maintaining exact aspect ratio of the source artwork
   const targetBox = useMemo(() => {
-    const winW = window.innerWidth
-    const winH = window.innerHeight
+    const winW = typeof window !== 'undefined' ? window.innerWidth : 1200
+    const winH = typeof window !== 'undefined' ? window.innerHeight : 800
 
     let ar = 1
     if (originRect && originRect.width > 0 && originRect.height > 0) {
       ar = originRect.width / originRect.height
     }
 
-    const maxW = Math.min(winW * 0.88, 1050)
-    const maxH = winH * 0.72
+    // Maximize artwork size in lightbox for crystal-clear viewing!
+    // Reserve space for bottom metadata pill (36px) + gap (10px) + margin (16px) = ~62px
+    const maxAvailableH = winH - 68
+    let maxH: number
+    let maxW: number
+
+    if (ar <= 0.75) {
+      // Tall portrait (Brand Boards ~0.56, A+ modules ~0.58)
+      maxH = Math.min(winH * 0.88, maxAvailableH)
+      maxW = Math.min(winW * 0.90, maxH * ar)
+    } else if (ar < 1.15) {
+      // Square / near-square (Logos 1:1, Social posts ~0.8-1.0)
+      maxH = Math.min(winH * 0.84, winW * 0.88, maxAvailableH, 820)
+      maxW = maxH * ar
+    } else {
+      // Landscape / Widescreen (Thumbnails 16:9 ~1.77, Banners 1920:820 ~2.34)
+      maxW = Math.min(winW * 0.94, 1350)
+      maxH = Math.min(winH * 0.84, maxAvailableH)
+    }
 
     let w = maxW
     let h = maxW / ar
@@ -134,109 +148,92 @@ export default function ImageLightbox({
       h = maxH
       w = maxH * ar
     }
+    if (w > maxW) {
+      w = maxW
+      h = maxW / ar
+    }
 
-    // Reserve room beneath for the metadata pill.
-    const top = Math.max((winH - h) / 2 - 24, winH * 0.04)
+    // Center the artwork + metadata pill group vertically
+    const totalBlockH = h + 46
+    const top = Math.max((winH - totalBlockH) / 2, 14)
     const left = (winW - w) / 2
 
     return { w, h, top, left }
   }, [originRect])
 
-  // Transform that maps the centered target box onto a source grid rect.
   const flipTo = useCallback(
-    (rect: DOMRect | null): FlipTransform => {
+    (rect: DOMRect | null) => {
       if (!rect || rect.width <= 0 || rect.height <= 0) {
-        return { x: 0, y: 24, scaleX: 0.92, scaleY: 0.92, borderRadius: TARGET_RADIUS }
+        return { x: 0, y: 20, scale: 0.95 }
       }
       const targetCx = targetBox.left + targetBox.w / 2
       const targetCy = targetBox.top + targetBox.h / 2
+      const rectCx = rect.left + rect.width / 2
+      const rectCy = rect.top + rect.height / 2
+      const scale = rect.width / targetBox.w
+
       return {
-        x: rect.left + rect.width / 2 - targetCx,
-        y: rect.top + rect.height / 2 - targetCy,
-        scaleX: rect.width / targetBox.w,
-        scaleY: rect.height / targetBox.h,
-        borderRadius: SOURCE_RADIUS,
+        x: rectCx - targetCx,
+        y: rectCy - targetCy,
+        scale,
       }
     },
     [targetBox]
   )
 
-  // On close, fly back into the CURRENT item's grid card (user may have navigated).
   const getExitRect = useCallback((): DOMRect | null => {
     if (!currentItem) return originRect
     const cardEl = document.getElementById(`portfolio-card-${currentItem.id}`)
     if (cardEl) {
-      cardEl.scrollIntoView({ block: 'nearest', behavior: 'instant' })
-      return cardEl.getBoundingClientRect()
+      const imgEl = cardEl.querySelector('img') || cardEl
+      return imgEl.getBoundingClientRect()
     }
     return originRect
   }, [currentItem, originRect])
 
   const boxVariants: Variants = {
-    initial: (rect: DOMRect | null) => {
-      const trans = flipTo(rect)
-      console.log('[MONITOR] boxVariants initial: ' + JSON.stringify({
-        rect: rect ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height } : null,
-        targetBox,
-        trans
-      }))
-      return {
-        ...trans,
-        opacity: 1,
-      }
-    },
+    initial: (rect: DOMRect | null) => ({
+      ...flipTo(rect),
+      opacity: 1,
+    }),
     animate: {
       x: 0,
       y: 0,
-      scaleX: 1,
-      scaleY: 1,
-      borderRadius: TARGET_RADIUS,
+      scale: 1,
       opacity: 1,
       transition: { duration: OPEN_DURATION, ease: FLIP_EASE },
     },
-    exit: () => {
-      const exitRect = getExitRect()
-      const trans = flipTo(exitRect)
-      console.log('[MONITOR] boxVariants exit: ' + JSON.stringify({
-        exitRect: exitRect ? { left: exitRect.left, top: exitRect.top, width: exitRect.width, height: exitRect.height } : null,
-        trans
-      }))
-      return {
-        ...trans,
-        opacity: 1,
-        transition: { duration: CLOSE_DURATION, ease: FLIP_EASE },
-      }
-    },
-  }
-
-  const navVariants: Variants = {
-    enter: (dir: number) => ({ x: dir >= 0 ? '55%' : '-55%', opacity: 0 }),
-    center: {
-      x: 0,
+    exit: () => ({
+      ...flipTo(getExitRect()),
       opacity: 1,
-      transition: {
-        x: { duration: 0.32, ease: FLIP_EASE },
-        opacity: { duration: 0.22, ease: 'easeOut' },
-      },
-    },
-    exit: (dir: number) => ({
-      x: dir >= 0 ? '-40%' : '40%',
-      opacity: 0,
-      transition: {
-        x: { duration: 0.28, ease: [0.4, 0, 1, 1] },
-        opacity: { duration: 0.2, ease: 'easeIn' },
-      },
+      transition: { duration: CLOSE_DURATION, ease: FLIP_EASE },
     }),
   }
 
-  const controlTransition = { duration: 0.25, ease: 'easeOut' as const, delay: 0.12 }
+  // Slide/crossfade variants ONLY used for internal item navigation (arrow clicks)
+  const navVariants: Variants = {
+    enter: (dir: number) => ({
+      x: dir > 0 ? 50 : dir < 0 ? -50 : 0,
+      opacity: 0,
+    }),
+    center: {
+      x: 0,
+      opacity: 1,
+      transition: { duration: 0.22, ease: 'easeOut' },
+    },
+    exit: (dir: number) => ({
+      x: dir > 0 ? -50 : dir < 0 ? 50 : 0,
+      opacity: 0,
+      transition: { duration: 0.18, ease: 'easeIn' },
+    }),
+  }
+
+  const controlTransition = { duration: 0.2, ease: 'easeOut' as const }
   const isLogo = currentItem?.tag === 'MARK' || currentItem?.subtag?.includes('LOGO')
 
   return (
-    <AnimatePresence mode="wait" onExitComplete={onExited}>
+    <AnimatePresence mode="wait" onExitComplete={handleExitComplete}>
       {isOpen && currentItem && (
-        /* Single direct AnimatePresence child — it animates nothing itself so
-           the artwork never double-fades; children coordinate their own exits. */
         <motion.div
           key="lightbox-root"
           className="fixed inset-0 z-[9999] select-none overflow-hidden"
@@ -244,16 +241,16 @@ export default function ImageLightbox({
           aria-modal="true"
           aria-label={currentItem.title}
         >
-          {/* Backdrop — fades independently of the flying artwork */}
+          {/* Backdrop — solid dark canvas, no backdrop-filter (Firefox strobe bug) */}
           <motion.div
-            className="absolute inset-0 bg-[#070812]/95 backdrop-blur-md"
+            className="absolute inset-0 bg-[#070812]/95"
             initial={{ opacity: 0 }}
-            animate={{ opacity: 1, transition: { duration: 0.3, ease: 'easeOut' } }}
-            exit={{ opacity: 0, transition: { duration: CLOSE_DURATION - 0.1, ease: 'easeIn' } }}
+            animate={{ opacity: 1, transition: { duration: 0.25, ease: 'easeOut' } }}
+            exit={{ opacity: 0, transition: { duration: CLOSE_DURATION, ease: 'easeIn' } }}
             onClick={handleBackdropClick}
           />
 
-          {/* Counter pill — top left */}
+          {/* Counter pill */}
           <motion.div
             initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0, transition: controlTransition }}
@@ -263,7 +260,7 @@ export default function ImageLightbox({
             {currentIndex + 1} / {items.length}
           </motion.div>
 
-          {/* Close button — top right */}
+          {/* Close button */}
           <motion.button
             onClick={onClose}
             initial={{ opacity: 0, scale: 0.9 }}
@@ -315,8 +312,7 @@ export default function ImageLightbox({
             </motion.button>
           )}
 
-          {/* FLIP artwork box — absolutely placed at the exact target box,
-              transformed back onto the grid rect on frame 0, animated to identity. */}
+          {/* Shared Element FLIP artwork box */}
           <motion.div
             custom={originRect}
             variants={boxVariants}
@@ -329,53 +325,53 @@ export default function ImageLightbox({
               top: targetBox.top,
               width: targetBox.w,
               height: targetBox.h,
+              transformOrigin: '50% 50%',
               willChange: 'transform',
             }}
             onClick={(e) => e.stopPropagation()}
-            className={`z-40 overflow-hidden shadow-2xl flex items-center justify-center ${
-              isLogo ? 'bg-white p-6 sm:p-10' : 'bg-black/80 border border-white/10 p-1.5 sm:p-2'
+            className={`z-40 overflow-hidden rounded-2xl flex items-center justify-center ${
+              idleFx ? 'shadow-2xl' : ''
+            } ${
+              isLogo ? 'bg-white p-3 sm:p-5' : 'bg-[#121320] border border-white/10 p-1 sm:p-1.5'
             }`}
           >
-            {/* Exactly one image rendered at a time; neighbours live in memory only. */}
-            <div className="relative w-full h-full overflow-hidden">
+            <div className="relative w-full h-full overflow-hidden flex items-center justify-center">
               <AnimatePresence custom={direction} initial={false} mode="sync">
                 <motion.img
                   key={currentItem.id}
                   src={currentItem.image}
                   alt={currentItem.title}
                   draggable={false}
-                  decoding="async"
                   custom={direction}
                   variants={navVariants}
                   initial="enter"
                   animate="center"
                   exit="exit"
-                  className="absolute inset-0 w-full h-full object-contain select-none"
-                  style={{ willChange: 'transform' }}
+                  className="w-full h-full object-contain select-none rounded-xl"
                 />
               </AnimatePresence>
             </div>
           </motion.div>
 
-          {/* Metadata pill — anchored under the artwork box */}
+          {/* Metadata pill */}
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0, transition: controlTransition }}
             exit={{ opacity: 0, y: 10, transition: { duration: 0.15 } }}
             style={{
               position: 'absolute',
-              left: targetBox.left,
-              top: targetBox.top + targetBox.h + 14,
-              width: targetBox.w,
+              left: Math.max(targetBox.left + (targetBox.w - Math.min(Math.max(targetBox.w, 280), 520)) / 2, 16),
+              top: targetBox.top + targetBox.h + 8,
+              width: Math.min(Math.max(targetBox.w, 280), 520),
             }}
-            className="z-40 flex items-center justify-center gap-3 px-5 py-2.5 rounded-full bg-white/10 border border-white/15 backdrop-blur-md shadow-xl"
+            className="z-40 flex items-center justify-center gap-3 px-4 py-2 rounded-full bg-white/15 border border-white/15 shadow-xl text-center"
             onClick={(e) => e.stopPropagation()}
           >
-            <span className="text-white text-xs sm:text-sm font-semibold max-w-[300px] sm:max-w-none truncate">
+            <span className="text-white text-xs sm:text-sm font-semibold truncate">
               {currentItem.title}
             </span>
             {currentItem.subtag && (
-              <span className="text-white/50 text-[11px] font-mono border-l border-white/20 pl-2.5">
+              <span className="text-white/50 text-[11px] font-mono border-l border-white/20 pl-2.5 shrink-0">
                 {currentItem.subtag}
               </span>
             )}
