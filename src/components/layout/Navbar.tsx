@@ -33,12 +33,6 @@ export default function Navbar() {
     return () => { document.body.style.overflow = '' }
   }, [mobileOpen])
 
-  const headerBg = scrolled
-    ? 'bg-white/90 backdrop-blur-xl shadow-sm'
-    : isHome
-      ? 'bg-transparent'
-      : 'bg-white/90 backdrop-blur-xl'
-
   const textColor = scrolled || !isHome ? 'text-ink' : 'text-white'
 
   return (
@@ -46,16 +40,28 @@ export default function Navbar() {
       <header
         className={cn(
           'fixed top-0 left-0 right-0 z-50 transition-all duration-500',
-          scrolled ? 'pt-0' : 'pt-2 sm:pt-3',
-          headerBg
+          scrolled ? 'pt-0' : 'pt-2 sm:pt-3'
         )}
       >
-        <div className="container-main flex items-center justify-between py-3 sm:py-3.5">
+        {/* Animated Header Background Layer with smooth crossfade */}
+        <motion.div
+          className="absolute inset-0 bg-white/90 backdrop-blur-xl shadow-sm border-b border-black/5 pointer-events-none"
+          initial={false}
+          animate={{
+            opacity: scrolled || !isHome ? 1 : 0,
+          }}
+          transition={{
+            duration: 0.45,
+            ease: [0.22, 1, 0.36, 1],
+          }}
+        />
+
+        <div className="container-main relative z-10 flex items-center justify-between py-3 sm:py-3.5">
           {/* Logo */}
           <Link
             to="/"
             className={cn(
-              'font-display font-bold text-xl tracking-tight transition-colors duration-300',
+              'font-display font-bold text-xl tracking-tight transition-colors duration-400',
               textColor
             )}
           >

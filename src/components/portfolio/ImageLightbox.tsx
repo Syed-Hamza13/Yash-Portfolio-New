@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
+import { createPortal } from 'react-dom'
 import { motion, AnimatePresence, type Variants } from 'framer-motion'
 
 export interface LightboxItem {
@@ -231,7 +232,7 @@ export default function ImageLightbox({
   const controlTransition = { duration: 0.2, ease: 'easeOut' as const }
   const isLogo = currentItem?.tag === 'MARK' || currentItem?.subtag?.includes('LOGO')
 
-  return (
+  const lightboxContent = (
     <AnimatePresence mode="wait" onExitComplete={handleExitComplete}>
       {isOpen && currentItem && (
         <motion.div
@@ -389,4 +390,6 @@ export default function ImageLightbox({
       )}
     </AnimatePresence>
   )
+
+  return typeof document !== 'undefined' ? createPortal(lightboxContent, document.body) : null
 }

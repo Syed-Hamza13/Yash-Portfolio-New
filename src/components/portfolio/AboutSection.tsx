@@ -24,19 +24,19 @@ export default function AboutSection({ content, profile }: AboutSectionProps) {
               {heading}
             </h2>
 
-            <div className="mt-8 pt-8 border-t border-ink/10 flex items-center gap-4">
-              <div className="w-14 h-14 rounded-full overflow-hidden bg-ink/10 border-2 border-accent shrink-0">
+            <div className="mt-8 pt-8 border-t border-ink/10 flex items-center gap-6 sm:gap-7">
+              <div className="w-24 h-24 sm:w-32 sm:h-32 rounded-full overflow-hidden bg-ink/10 border-3 sm:border-4 border-accent shrink-0 shadow-lg">
                 <img
                   src="/hero.jpeg"
                   alt="Yash Chourey"
-                  className="w-full h-full object-cover object-top filter grayscale contrast-125"
+                  className="w-full h-full object-cover object-top filter grayscale contrast-125 hover:grayscale-0 transition-all duration-300"
                 />
               </div>
-              <div>
-                <p className="font-display font-semibold text-ink text-base">
+              <div className="space-y-1">
+                <p className="font-display font-bold text-ink text-2xl sm:text-3xl tracking-tight leading-tight">
                   {profile?.full_name || 'Yash Chourey'}
                 </p>
-                <p className="text-xs text-ink-muted">
+                <p className="text-base sm:text-lg text-ink-muted font-medium">
                   {profile?.title || 'Graphic Designer'} • {profile?.location || 'India'}
                 </p>
               </div>
