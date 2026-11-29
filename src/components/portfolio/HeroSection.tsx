@@ -54,6 +54,7 @@ export default function HeroSection({ content, profile }: HeroSectionProps) {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, ease: [0.2, 0.7, 0.2, 1] }}
+            style={{ willChange: 'transform, opacity', backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden' }}
             className="mb-4"
           >
             <span className="text-amber-400 font-mono text-xs md:text-sm tracking-wider uppercase font-semibold">
@@ -65,6 +66,7 @@ export default function HeroSection({ content, profile }: HeroSectionProps) {
             initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.8, delay: 0.1, ease: [0.2, 0.7, 0.2, 1] }}
+            style={{ willChange: 'transform, opacity', backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden' }}
             className="font-display font-bold text-white text-4xl sm:text-6xl md:text-7xl lg:text-8xl tracking-tight leading-[0.98] drop-shadow-md"
           >
             {heading.split('\n').map((line, idx) => (
@@ -78,6 +80,7 @@ export default function HeroSection({ content, profile }: HeroSectionProps) {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.7, delay: 0.25, ease: [0.2, 0.7, 0.2, 1] }}
+            style={{ willChange: 'transform, opacity', backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden' }}
             className="mt-8 flex flex-wrap items-center gap-4"
           >
             <Link

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { cn } from '@/lib/utils'
 import { useIsMobile } from '@/hooks/useMediaQuery'
@@ -11,12 +11,34 @@ const navItems = [
 
 export default function Navbar() {
   const location = useLocation()
+  const navigate = useNavigate()
   const isMobile = useIsMobile()
   const [scrolled, setScrolled] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
 
   // Determine if we're on the homepage (hero has dark bg)
   const isHome = location.pathname === '/'
+
+  const handleLetsTalk = (e: React.MouseEvent) => {
+    e.preventDefault()
+    if (mobileOpen) setMobileOpen(false)
+
+    const scrollToContact = () => {
+      const el = document.getElementById('contact')
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        window.history.pushState(null, '', '/#contact')
+        return true
+      }
+      return false
+    }
+
+    if (location.pathname === '/') {
+      scrollToContact()
+    } else {
+      navigate('/#contact')
+    }
+  }
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 60)
@@ -33,12 +55,6 @@ export default function Navbar() {
     return () => { document.body.style.overflow = '' }
   }, [mobileOpen])
 
-  const headerBg = scrolled
-    ? 'bg-white/90 backdrop-blur-xl shadow-sm'
-    : isHome
-      ? 'bg-transparent'
-      : 'bg-white/90 backdrop-blur-xl'
-
   const textColor = scrolled || !isHome ? 'text-ink' : 'text-white'
 
   return (
@@ -46,16 +62,28 @@ export default function Navbar() {
       <header
         className={cn(
           'fixed top-0 left-0 right-0 z-50 transition-all duration-500',
-          scrolled ? 'pt-0' : 'pt-2 sm:pt-3',
-          headerBg
+          scrolled ? 'pt-0' : 'pt-2 sm:pt-3'
         )}
       >
-        <div className="container-main flex items-center justify-between py-3 sm:py-3.5">
+        {/* Animated Header Background Layer with smooth crossfade */}
+        <motion.div
+          className="absolute inset-0 bg-white/90 backdrop-blur-xl shadow-sm border-b border-black/5 pointer-events-none"
+          initial={false}
+          animate={{
+            opacity: scrolled || !isHome ? 1 : 0,
+          }}
+          transition={{
+            duration: 0.45,
+            ease: [0.22, 1, 0.36, 1],
+          }}
+        />
+
+        <div className="container-main relative z-10 flex items-center justify-between py-3 sm:py-3.5">
           {/* Logo */}
           <Link
             to="/"
             className={cn(
-              'font-display font-bold text-xl tracking-tight transition-colors duration-300',
+              'font-display font-bold text-xl tracking-tight transition-colors duration-400',
               textColor
             )}
           >
@@ -64,56 +92,71 @@ export default function Navbar() {
 
           {/* Desktop Navigation */}
           <nav className="hidden md:flex items-center">
-            <div className={cn(
-              'flex items-center gap-1 rounded-full p-1 transition-colors duration-300',
-              scrolled || !isHome ? 'bg-ink/5' : 'bg-white/15 backdrop-blur-md'
-            )}>
-              {navItems.map((item) => {
-                const isActive = item.href === '/'
-                  ? location.pathname === '/'
-                  : location.pathname.startsWith(item.href)
+            <div
+              className={cn(
+                'relative p-1 rounded-full transition-colors duration-300',
+                scrolled || !isHome
+                  ? 'bg-ink/5 border border-ink/5 shadow-inner'
+                  : 'bg-white/15 backdrop-blur-md border border-white/20 shadow-sm'
+              )}
+            >
+              <div className="relative flex items-center">
+                {/* Sliding Segmented Toggle Pill */}
+                <motion.div
+                  className={cn(
+                    'absolute top-0 bottom-0 left-0 w-1/2 rounded-full shadow-sm pointer-events-none transition-colors duration-300',
+                    scrolled || !isHome ? 'bg-ink' : 'bg-white'
+                  )}
+                  initial={false}
+                  animate={{
+                    x: `${(location.pathname === '/' ? 0 : 1) * 100}%`,
+                  }}
+                  transition={{
+                    type: 'spring',
+                    stiffness: 420,
+                    damping: 32,
+                    mass: 0.8,
+                  }}
+                />
 
-                return (
-                  <Link
-                    key={item.href}
-                    to={item.href}
-                    className={cn(
-                      'relative px-5 py-2 text-sm font-medium rounded-full transition-colors duration-300',
-                      isActive
-                        ? scrolled || !isHome ? 'text-white' : 'text-ink'
-                        : scrolled || !isHome ? 'text-ink/70 hover:text-ink' : 'text-white/80 hover:text-white'
-                    )}
-                  >
-                    {isActive && (
-                      <motion.span
-                        layoutId="nav-indicator"
-                        className={cn(
-                          'absolute inset-0 rounded-full',
-                          scrolled || !isHome ? 'bg-ink' : 'bg-white'
-                        )}
-                        transition={{ type: 'spring', bounce: 0.2, duration: 0.5 }}
-                      />
-                    )}
-                    <span className="relative z-10">{item.label}</span>
-                  </Link>
-                )
-              })}
+                {navItems.map((item) => {
+                  const isActive = item.href === '/'
+                    ? location.pathname === '/'
+                    : location.pathname.startsWith(item.href)
+
+                  return (
+                    <Link
+                      key={item.href}
+                      to={item.href}
+                      className={cn(
+                        'relative z-10 w-24 sm:w-28 py-2 text-center text-sm font-medium rounded-full select-none transition-colors duration-200',
+                        isActive
+                          ? scrolled || !isHome ? 'text-white' : 'text-ink'
+                          : scrolled || !isHome ? 'text-ink/70 hover:text-ink' : 'text-white/80 hover:text-white'
+                      )}
+                    >
+                      {item.label}
+                    </Link>
+                  )
+                })}
+              </div>
             </div>
           </nav>
 
           {/* CTA + Mobile Toggle */}
           <div className="flex items-center gap-3">
-            <Link
-              to="/#contact"
+            <a
+              href="/#contact"
+              onClick={handleLetsTalk}
               className={cn(
-                'hidden sm:inline-flex text-sm font-medium px-5 py-2 rounded-full transition-all duration-300',
+                'hidden sm:inline-flex text-sm font-medium px-5 py-2 rounded-full transition-all duration-300 cursor-pointer',
                 scrolled || !isHome
                   ? 'bg-accent text-white hover:bg-accent-dark'
                   : 'bg-white/90 text-ink hover:bg-white'
               )}
             >
               Let's Talk
-            </Link>
+            </a>
 
             {/* Mobile hamburger */}
             <button
@@ -186,13 +229,13 @@ export default function Navbar() {
                 transition={{ delay: 0.3, duration: 0.4 }}
                 className="mt-8"
               >
-                <Link
-                  to="/#contact"
-                  onClick={() => setMobileOpen(false)}
-                  className="bg-accent text-white px-8 py-3 rounded-full text-lg font-medium hover:bg-accent-dark transition-colors"
+                <a
+                  href="/#contact"
+                  onClick={handleLetsTalk}
+                  className="bg-accent text-white px-8 py-3 rounded-full text-lg font-medium hover:bg-accent-dark transition-colors cursor-pointer"
                 >
                   Let's Talk
-                </Link>
+                </a>
               </motion.div>
             </nav>
           </motion.div>

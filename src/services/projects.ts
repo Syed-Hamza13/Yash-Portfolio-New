@@ -75,10 +75,17 @@ export async function getProjectById(id: string): Promise<Project | null> {
   return data
 }
 
+function cleanProjectPayload(payload: Partial<Project>) {
+  // Strip out joined relations before inserting/updating to avoid Supabase errors
+  const { category, images, ...rest } = payload
+  return rest
+}
+
 export async function createProject(project: Partial<Project>): Promise<Project> {
+  const payload = cleanProjectPayload(project)
   const { data, error } = await supabase
     .from('projects')
-    .insert(project)
+    .insert(payload)
     .select()
     .single()
 
@@ -87,9 +94,10 @@ export async function createProject(project: Partial<Project>): Promise<Project>
 }
 
 export async function updateProject(id: string, updates: Partial<Project>): Promise<Project> {
+  const payload = cleanProjectPayload(updates)
   const { data, error } = await supabase
     .from('projects')
-    .update(updates)
+    .update(payload)
     .eq('id', id)
     .select()
     .single()
