@@ -51,6 +51,7 @@ export default function ContactSection({ content, profile, socialLinks = [] }: C
           name: form.name,
           email: form.email,
           message: form.message,
+          botcheck: '',
           subject: `New Portfolio Inquiry from ${form.name}`,
           from_name: 'Yash Chourey Portfolio',
         }),
