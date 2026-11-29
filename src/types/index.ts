@@ -34,18 +34,25 @@ export interface Project {
   id: string
   title: string
   slug: string
-  short_description: string
-  full_description: string | null
+  short_description?: string
+  full_description?: string | null
   category_id: string
   cover_image: string | null
-  client: string | null
-  year: string | null
-  services: string | null
+  client?: string | null
+  year?: string | null
+  services?: string | null
   featured: boolean
   published: boolean
   display_order: number
-  created_at: string
-  updated_at: string
+  created_at?: string
+  updated_at?: string
+  // Portfolio Artwork Fields
+  tag?: string
+  subtag?: string
+  aspect_ratio?: string
+  likes?: string
+  comments?: string
+  handle?: string
   // Joined
   category?: Category
   images?: ProjectImage[]

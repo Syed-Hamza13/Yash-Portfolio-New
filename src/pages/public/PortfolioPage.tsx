@@ -1,6 +1,9 @@
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useEffect, useMemo } from 'react'
 import { Helmet } from 'react-helmet-async'
 import ImageLightbox from '@/components/portfolio/ImageLightbox'
+import { getPublishedProjects } from '@/services/projects'
+import { getCategories } from '@/services/content'
+import type { Project, Category } from '@/types'
 
 // Category Section Definition interface
 interface CategorySection {
@@ -11,8 +14,8 @@ interface CategorySection {
   subtitle: string
   pillBadge: string
   bannerTitle: string
-  bannerColor: 'yellow' | 'purple' | 'none'
-  layout: 'logo-grid' | 'board-grid' | 'social-grid' | 'thumb-grid' | 'aplus-grid' | 'banner-grid'
+  bannerColor: 'yellow' | 'purple' | 'none' | string
+  layout: 'logo-grid' | 'board-grid' | 'social-grid' | 'thumb-grid' | 'aplus-grid' | 'banner-grid' | 'custom-grid'
   items: PortfolioItem[]
 }
 
@@ -29,7 +32,7 @@ interface PortfolioItem {
   handle?: string
 }
 
-// 1:1 Pixel-faithful data extracted directly from ui.jpeg
+// Core 6 Portfolio Categories definition (100% dynamic from Supabase)
 const UI_CATEGORIES: CategorySection[] = [
   // 01 LOGO DESIGN
   {
@@ -37,21 +40,12 @@ const UI_CATEGORIES: CategorySection[] = [
     title: 'Logo',
     titleAccent: 'Design',
     sectionNum: '01',
-    subtitle: 'LOGO MARKS  //  SELECTED IDENTITIES',
-    pillBadge: '08 MARKS',
+    subtitle: 'LOGO MARKS // SELECTED IDENTITIES',
+    pillBadge: '00 MARKS',
     bannerTitle: 'LogoFolio',
     bannerColor: 'purple',
     layout: 'logo-grid',
-    items: [
-      { id: 'l1', title: 'Creative Studio', slug: 'creative-studio-logo', image: '/portfolio-assets/logo_01_creative_studio.jpg', tag: 'MARK', subtag: 'LOGO 01' },
-      { id: 'l2', title: 'Interior Furniture', slug: 'interior-furniture-logo', image: '/portfolio-assets/logo_02_interior.jpg', tag: 'MARK', subtag: 'LOGO 02' },
-      { id: 'l3', title: 'New Smothis Spa', slug: 'smothis-beauty-spa-logo', image: '/portfolio-assets/logo_03_smothis.jpg', tag: 'MARK', subtag: 'LOGO 03' },
-      { id: 'l4', title: 'Yogesh Training', slug: 'yogesh-stock-market-logo', image: '/portfolio-assets/logo_04_yogesh.jpg', tag: 'MARK', subtag: 'LOGO 04' },
-      { id: 'l5', title: 'Arion Boutique', slug: 'arion-boutique-logo', image: '/portfolio-assets/logo_05_arion.jpg', tag: 'MARK', subtag: 'LOGO 05' },
-      { id: 'l6', title: 'Skyline Design', slug: 'skyline-design-logo', image: '/portfolio-assets/logo_06_skyline.jpg', tag: 'MARK', subtag: 'LOGO 06' },
-      { id: 'l7', title: 'Swan Boutique', slug: 'swan-boutique-logo', image: '/portfolio-assets/logo_07_swan.jpg', tag: 'MARK', subtag: 'LOGO 07' },
-      { id: 'l8', title: 'Petal Workshop', slug: 'petal-workshop-logo', image: '/portfolio-assets/logo_08_petal.jpg', tag: 'MARK', subtag: 'LOGO 08' },
-    ]
+    items: [],
   },
 
   // 02 BRAND BOARDS
@@ -60,19 +54,12 @@ const UI_CATEGORIES: CategorySection[] = [
     title: 'Brand',
     titleAccent: 'Boards',
     sectionNum: '02',
-    subtitle: 'MOCKUPS  //  STATIONERY  •  PACKAGING  •  DIGITAL',
-    pillBadge: '06 SYSTEMS',
+    subtitle: 'MOCKUPS // STATIONERY • PACKAGING • DIGITAL',
+    pillBadge: '00 SYSTEMS',
     bannerTitle: 'Branding',
     bannerColor: 'yellow',
     layout: 'board-grid',
-    items: [
-      { id: 'b1', title: 'Skyline Architecture System', slug: 'skyline-brand-board', image: '/portfolio-assets/board_01_skyline.jpg', tag: 'SYSTEM', subtag: 'BOARD 01' },
-      { id: 'b2', title: 'Interior Furniture System', slug: 'interior-brand-board', image: '/portfolio-assets/board_02_interior.jpg', tag: 'SYSTEM', subtag: 'BOARD 02' },
-      { id: 'b3', title: 'Swan Royal Blue System', slug: 'swan-brand-board', image: '/portfolio-assets/board_03_swan.jpg', tag: 'SYSTEM', subtag: 'BOARD 03' },
-      { id: 'b4', title: 'Arion Luxury Pink System', slug: 'arion-brand-board', image: '/portfolio-assets/board_04_arion.jpg', tag: 'SYSTEM', subtag: 'BOARD 04' },
-      { id: 'b5', title: 'Yogesh Black & Red System', slug: 'yogesh-brand-board', image: '/portfolio-assets/board_05_yogesh.jpg', tag: 'SYSTEM', subtag: 'BOARD 05' },
-      { id: 'b6', title: 'Petal Workshop Floral System', slug: 'petal-brand-board', image: '/portfolio-assets/board_06_petal.jpg', tag: 'SYSTEM', subtag: 'BOARD 06' },
-    ]
+    items: [],
   },
 
   // 03 SOCIAL MEDIA CREATIVES
@@ -81,29 +68,12 @@ const UI_CATEGORIES: CategorySection[] = [
     title: 'Social Media',
     titleAccent: 'Creatives',
     sectionNum: '03',
-    subtitle: 'FEED  //  POSTS  •  STORIES  •  REELS  •  THUMBNAILS',
-    pillBadge: '14 LIVE SLOTS',
+    subtitle: 'FEED // POSTS • STORIES • REELS • THUMBNAILS',
+    pillBadge: '00 LIVE SLOTS',
     bannerTitle: 'Social Media',
     bannerColor: 'none',
     layout: 'social-grid',
-    items: [
-      { id: 's1', title: 'Target Market Campaign', slug: 'target-market-social', image: '/portfolio-assets/social_01_customer_market.jpg', tag: 'POST', handle: '@Poster', likes: '248' },
-      { id: 's2', title: 'iNear Smart Watch Launch', slug: 'inear-smartwatch-social', image: '/portfolio-assets/social_02_inear_watch.jpg', tag: 'PRODUCT', handle: '@inear', likes: '48' },
-      { id: 's3', title: 'Bharatworker Service Ad', slug: 'bharatworker-service-social', image: '/portfolio-assets/social_03_bharatworker.jpg', tag: 'POST', handle: '@Bharatworker', likes: '1,248' },
-      { id: 's4', title: 'Manage Money In 20s', slug: 'money-in-20s-social', image: '/portfolio-assets/social_04_money_in_20s.jpg', tag: 'CAROUSEL', handle: '@yourbrand', likes: '148' },
-      { id: 's5', title: 'UGC NET Economics Test', slug: 'ugc-net-economics-social', image: '/portfolio-assets/social_05_ecoholics_ugc.jpg', tag: 'AD', handle: '@ecoholics', likes: '848' },
-      { id: 's6', title: 'Residential Plots Investment', slug: 'realestate-invest-social', image: '/portfolio-assets/social_06_realestate_invest.jpg', tag: 'POST', handle: '@realestate', likes: '48' },
-      { id: 's7', title: 'Compassionate Family Matters', slug: 'family-support-social', image: '/portfolio-assets/social_07_family_support.jpg', tag: 'AD', handle: '@realestate', likes: '1,248' },
-      { id: 's8', title: 'Invitation to Elevated Life', slug: 'elevated-life-social', image: '/portfolio-assets/social_08_elevated_life.jpg', tag: 'POST', handle: '@realestate', likes: '1,248' },
-      { id: 's9', title: 'UGC NET Green Series', slug: 'ugc-net-green-social', image: '/portfolio-assets/social_09_ugc_net_green.jpg', tag: 'AD', handle: '@ecoholics', likes: '848' },
-      { id: 's10', title: 'Monsoon Magic Jabalpur', slug: 'jabalpur-travel-social', image: '/portfolio-assets/social_10_jabalpur.jpg', tag: 'TRAVEL', handle: '@ecoholics', likes: '848' },
-      { id: 's11', title: 'ShareWheels Luxury Car Look', slug: 'car-look-closer-social', image: '/portfolio-assets/social_11_car_look_closer.jpg', tag: 'AD', handle: '@ecoholics', likes: '848' },
-      { id: 's12', title: 'Transparent Pricing App', slug: 'just-trust-social', image: '/portfolio-assets/social_12_just_trust.jpg', tag: 'APP', handle: '@ecoholics', likes: '848' },
-      { id: 's13', title: 'Choose Book Drive UI Ad', slug: 'choose-book-drive-social', image: '/portfolio-assets/social_13_choose_book_drive.jpg', tag: 'APP', handle: '@ecoholics', likes: '848' },
-      { id: 's14', title: 'Waiting on the App Promo', slug: 'waiting-on-app-social', image: '/portfolio-assets/social_14_waiting_on_app.jpg', tag: 'PROMO', handle: '@ecoholics', likes: '848' },
-      { id: 's15', title: 'Power Your Moment Speaker', slug: 'power-moment-social', image: '/portfolio-assets/social_15_power_moment.jpg', tag: 'PRODUCT', handle: '@ecoholics', likes: '848' },
-      { id: 's16', title: 'Oversized T-Shirt Fashion Ad', slug: 'oversized-tshirt-social', image: '/portfolio-assets/social_16_oversized_tshirt.jpg', tag: 'E-COMM', handle: '@ecoholics', likes: '848' }
-    ]
+    items: [],
   },
 
   // 04 THUMBNAILS
@@ -112,17 +82,12 @@ const UI_CATEGORIES: CategorySection[] = [
     title: 'Thumbnails',
     titleAccent: '',
     sectionNum: '04',
-    subtitle: 'CLICK-WORTHY COVERS  //  16:9  •  1920×1080',
-    pillBadge: '04 SLOTS',
+    subtitle: 'CLICK-WORTHY COVERS // 16:9 • 1920×1080',
+    pillBadge: '00 SLOTS',
     bannerTitle: 'Thumbnails',
     bannerColor: 'yellow',
     layout: 'thumb-grid',
-    items: [
-      { id: 't1', title: 'Gas Subsidy Reality Exposed', slug: 'gas-subsidy-reality-thumbnail', image: '/portfolio-assets/thumb_01_gas_subsidy.jpg', tag: '16:9', subtag: 'THUMBNAIL 01' },
-      { id: 't2', title: "BYJU'S Scam? Students. Money. Lies.", slug: 'byjus-scam-thumbnail', image: '/portfolio-assets/thumb_02_byjus_scam.jpg', tag: '16:9', subtag: 'THUMBNAIL 02' },
-      { id: 't3', title: 'Evolution of Media & Propaganda', slug: 'evolution-of-media-thumbnail', image: '/portfolio-assets/thumb_03_evolution_media.jpg', tag: '16:9', subtag: 'THUMBNAIL 03' },
-      { id: 't4', title: 'Education A Scam? High Fees Trap', slug: 'education-scam-thumbnail', image: '/portfolio-assets/thumb_04_education_scam.jpg', tag: '16:9', subtag: 'THUMBNAIL 04' }
-    ]
+    items: [],
   },
 
   // 05 A+ CONTENT
@@ -131,21 +96,12 @@ const UI_CATEGORIES: CategorySection[] = [
     title: 'A+ Content',
     titleAccent: '',
     sectionNum: '05',
-    subtitle: 'AMAZON PRODUCT LISTING  //  MODULE SLOTS  •  REAL RATIOS',
-    pillBadge: '03 MODULE TYPES',
+    subtitle: 'AMAZON PRODUCT LISTING // MODULE SLOTS • REAL RATIOS',
+    pillBadge: '00 MODULE TYPES',
     bannerTitle: 'A+ Content',
     bannerColor: 'purple',
     layout: 'aplus-grid',
-    items: [
-      { id: 'a1', title: 'Smartwatch Feature Modules', slug: 'smartwatch-amazon-listing', image: '/portfolio-assets/aplus_01_smartwatch.jpg', tag: 'A+ MODULE', subtag: 'MODULE 01' },
-      { id: 'a2', title: 'Wireless Split Speaker Specs', slug: 'split-speaker-amazon-listing', image: '/portfolio-assets/aplus_02_speaker.jpg', tag: 'A+ MODULE', subtag: 'MODULE 02' },
-      { id: 'a3', title: 'Turmeric Ginger Herbal Supplements', slug: 'turmeric-supplements-listing', image: '/portfolio-assets/aplus_03_turmeric.jpg', tag: 'A+ MODULE', subtag: 'MODULE 03' },
-      { id: 'a4', title: 'TPE Yoga Practice Mat Listing', slug: 'yoga-mat-amazon-listing', image: '/portfolio-assets/aplus_04_yoga_mat.jpg', tag: 'A+ MODULE', subtag: 'MODULE 04' },
-      { id: 'a5', title: 'True Wireless Earbuds Listing', slug: 'earbuds-amazon-listing', image: '/portfolio-assets/aplus_05_earbuds.jpg', tag: 'A+ MODULE', subtag: 'MODULE 05' },
-      { id: 'a6', title: '2-Slice Bread Toaster Module', slug: 'bread-toaster-amazon-listing', image: '/portfolio-assets/aplus_06_toaster.jpg', tag: 'A+ MODULE', subtag: 'MODULE 06' },
-      { id: 'a7', title: 'Lenovo IdeaPad Slim 3 Specs', slug: 'lenovo-ideapad-amazon-listing', image: '/portfolio-assets/aplus_07_ideapad.jpg', tag: 'A+ MODULE', subtag: 'MODULE 07' },
-      { id: 'a8', title: 'HP 15 Laptop Performance Listing', slug: 'hp-laptop-amazon-listing', image: '/portfolio-assets/aplus_08_hp_laptop.jpg', tag: 'A+ MODULE', subtag: 'MODULE 08' }
-    ]
+    items: [],
   },
 
   // 06 BANNERS
@@ -154,20 +110,147 @@ const UI_CATEGORIES: CategorySection[] = [
     title: 'Banners',
     titleAccent: '',
     sectionNum: '06',
-    subtitle: 'WEBSITE HERO  //  AD BANNERS  •  1920×820',
-    pillBadge: '02 SLOTS',
+    subtitle: 'WEBSITE HERO // AD BANNERS • 1920×820',
+    pillBadge: '00 SLOTS',
     bannerTitle: 'Banners',
     bannerColor: 'yellow',
     layout: 'banner-grid',
-    items: [
-      { id: 'bn1', title: 'Gourmet Indian Food Shop Promo', slug: 'food-shop-banner', image: '/portfolio-assets/banner_01_food_shop.jpg', tag: '1920×820', subtag: 'BANNER 01' },
-      { id: 'bn2', title: 'Trust Cars Germany Dealership Billboard', slug: 'trust-cars-banner', image: '/portfolio-assets/banner_02_trust_cars.jpg', tag: '1920×820', subtag: 'BANNER 02' }
-    ]
-  }
+    items: [],
+  },
 ]
 
 export default function PortfolioPage() {
   const [activeTab, setActiveTab] = useState<'ALL' | 'POSTS' | 'STORIES' | 'REELS' | 'THUMBNAILS'>('ALL')
+  const [dbCategories, setDbCategories] = useState<Category[]>([])
+  const [dbProjects, setDbProjects] = useState<Project[]>([])
+
+  // Fetch published works and categories from Supabase
+  useEffect(() => {
+    Promise.all([
+      getCategories().catch((err) => {
+        console.warn('Failed to load categories from Supabase:', err)
+        return []
+      }),
+      getPublishedProjects().catch((err) => {
+        console.warn('Failed to load portfolio projects from Supabase:', err)
+        return []
+      }),
+    ]).then(([cats, projs]) => {
+      if (cats && cats.length > 0) setDbCategories(cats)
+      if (projs && projs.length > 0) setDbProjects(projs)
+    })
+  }, [])
+
+  const mapProject = useCallback((p: Project): PortfolioItem => ({
+    id: p.id,
+    title: p.title,
+    slug: p.slug,
+    image: p.cover_image || '',
+    tag: p.tag || 'WORK',
+    subtag: p.subtag || undefined,
+    aspectRatio: p.aspect_ratio || undefined,
+    likes: p.likes || undefined,
+    comments: p.comments || undefined,
+    handle: p.handle || undefined,
+  }), [])
+
+  const isCoreCategory = useCallback((slugOrName: string) => {
+    const s = (slugOrName || '').toLowerCase()
+    return (
+      s.includes('logo') ||
+      s.includes('brand') ||
+      s.includes('social') ||
+      s.includes('thumb') ||
+      s.includes('aplus') ||
+      s.includes('a-plus') ||
+      s.includes('banner')
+    )
+  }, [])
+
+  // Dynamically merge DB projects with UI categories (user uploads first + presets)
+  const categories = useMemo<CategorySection[]>(() => {
+    if (dbProjects.length === 0) {
+      return UI_CATEGORIES
+    }
+
+    return UI_CATEGORIES.map((cat, idx) => {
+      const matched = dbProjects.filter((p) => {
+        const catSlug = (p.category?.slug || p.category_id || '').toLowerCase()
+        if (idx === 0) return catSlug.includes('logo')
+        if (idx === 1) return catSlug.includes('brand')
+        if (idx === 2) return catSlug.includes('social')
+        if (idx === 3) return catSlug.includes('thumb')
+        if (idx === 4) return catSlug.includes('aplus') || catSlug.includes('a-plus')
+        if (idx === 5) return catSlug.includes('banner')
+        return false
+      })
+
+      if (matched.length > 0) {
+        // Once real artworks are uploaded for this category from Admin,
+        // completely remove development mockups and show ONLY real uploaded artworks!
+        const userItems = matched.map(mapProject)
+        const parts = cat.pillBadge.split(' ')
+        const suffix = parts.length > 1 ? parts.slice(1).join(' ') : 'ITEMS'
+        return {
+          ...cat,
+          pillBadge: `${userItems.length.toString().padStart(2, '0')} ${suffix}`,
+          items: userItems,
+        }
+      }
+
+      return cat
+    })
+  }, [dbProjects, mapProject])
+
+  // Custom categories created dynamically from Admin (e.g. Ads, Packaging, Posters, etc.)
+  const customCategories = useMemo<CategorySection[]>(() => {
+    // 1. Gather all non-core categories from dbCategories
+    const customList = dbCategories.filter(
+      (c) => !isCoreCategory(c.slug) && !isCoreCategory(c.name)
+    )
+
+    // 2. Also check if dbProjects has any project with a custom category not yet in customList
+    dbProjects.forEach((p) => {
+      if (p.category && !isCoreCategory(p.category.slug) && !isCoreCategory(p.category.name)) {
+        if (!customList.some((c) => c.id === p.category!.id || c.slug === p.category!.slug)) {
+          customList.push(p.category as Category)
+        }
+      }
+    })
+
+    return customList
+      .map((c, index) => {
+        const matched = dbProjects.filter(
+          (p) =>
+            p.category_id === c.id ||
+            (p.category?.slug && p.category.slug.toLowerCase() === c.slug.toLowerCase())
+        )
+        const secNum = (7 + index).toString().padStart(2, '0')
+        return {
+          id: c.slug || `custom-cat-${c.id}`,
+          title: c.name,
+          titleAccent: '',
+          sectionNum: secNum,
+          subtitle: c.description || `${c.name.toUpperCase()} // RECENT WORKS & CREATIVES`,
+          pillBadge: `${matched.length.toString().padStart(2, '0')} ITEMS`,
+          bannerTitle: c.name,
+          bannerColor: 'yellow' as const,
+          layout: 'custom-grid' as const,
+          items: matched.map(mapProject),
+        }
+      })
+      .filter((cat) => cat.items.length > 0)
+  }, [dbCategories, dbProjects, isCoreCategory, mapProject])
+
+  // Combined sections for top navigation (only active categories with artworks)
+  const allSections = useMemo(() => {
+    const activeCore = categories.filter((c) => c.items.length > 0)
+    const activeCustom = customCategories.filter((c) => c.items.length > 0)
+    return [
+      ...activeCore.map((c) => ({ id: c.id, sectionNum: c.sectionNum, title: c.title })),
+      ...activeCustom.map((c) => ({ id: c.id, sectionNum: c.sectionNum, title: c.title })),
+    ]
+  }, [categories, customCategories])
 
   // Lightbox state
   const [lightboxOpen, setLightboxOpen] = useState(false)
@@ -239,13 +322,16 @@ export default function PortfolioPage() {
             <span>PORTFOLIO / 2026</span>
           </div>
 
-          <div className="hidden md:flex items-center gap-8 text-white/70">
-            <a href="#logos" className="hover:text-amber-400 transition-colors">01 LOGOS</a>
-            <a href="#branding" className="hover:text-amber-400 transition-colors">02 BRANDING</a>
-            <a href="#social" className="hover:text-amber-400 transition-colors">03 SOCIAL</a>
-            <a href="#thumbnails" className="hover:text-amber-400 transition-colors">04 THUMBNAILS</a>
-            <a href="#aplus" className="hover:text-amber-400 transition-colors">05 A+ CONTENT</a>
-            <a href="#banners" className="hover:text-amber-400 transition-colors">06 BANNERS</a>
+          <div className="hidden md:flex items-center gap-4 lg:gap-6 text-white/70 py-1 flex-wrap">
+            {allSections.map((sec) => (
+              <a
+                key={sec.id}
+                href={`#${sec.id}`}
+                className="hover:text-amber-400 transition-colors uppercase whitespace-nowrap text-[11px]"
+              >
+                {sec.sectionNum} {sec.title}
+              </a>
+            ))}
           </div>
 
           <a
@@ -283,16 +369,22 @@ export default function PortfolioPage() {
           {/* Metric Stats Pills */}
           <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-6 mt-8">
             <div className="px-5 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 flex items-center gap-3">
-              <span className="font-display font-bold text-amber-400 text-lg">08</span>
+              <span className="font-display font-bold text-amber-400 text-lg">
+                {(categories[0]?.items.length || 8).toString().padStart(2, '0')}
+              </span>
               <span className="text-xs font-mono uppercase tracking-wider text-white/70">LOGO MARKS</span>
             </div>
             <div className="px-5 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 flex items-center gap-3">
-              <span className="font-display font-bold text-amber-400 text-lg">06</span>
+              <span className="font-display font-bold text-amber-400 text-lg">
+                {(categories[1]?.items.length || 6).toString().padStart(2, '0')}
+              </span>
               <span className="text-xs font-mono uppercase tracking-wider text-white/70">BRAND SYSTEMS</span>
             </div>
             <div className="px-5 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 flex items-center gap-3">
-              <span className="font-display font-bold text-amber-400 text-lg">03</span>
-              <span className="text-xs font-mono uppercase tracking-wider text-white/70">SOCIAL FORMATS</span>
+              <span className="font-display font-bold text-amber-400 text-lg">
+                {allSections.length.toString().padStart(2, '0')}
+              </span>
+              <span className="text-xs font-mono uppercase tracking-wider text-white/70">CATEGORIES</span>
             </div>
           </div>
         </div>
@@ -312,392 +404,497 @@ export default function PortfolioPage() {
       {/* ======================================================== */}
       {/* 3. SECTION 01: LOGO DESIGN                               */}
       {/* ======================================================== */}
-      <section id="logos" className="py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10 pb-4 border-b border-white/10">
-          <div>
-            <span className="text-xs font-mono text-amber-400 font-bold block mb-1">01</span>
-            <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-white">
-              Logo Design
-            </h2>
-            <p className="text-xs font-mono tracking-widest uppercase text-white/50 mt-1">
-              LOGO MARKS // SELECTED IDENTITIES
-            </p>
+      {categories[0]?.items.length > 0 && (
+        <section id="logos" className="py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10 pb-4 border-b border-white/10">
+            <div>
+              <span className="text-xs font-mono text-amber-400 font-bold block mb-1">01</span>
+              <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-white">
+                Logo Design
+              </h2>
+              <p className="text-xs font-mono tracking-widest uppercase text-white/50 mt-1">
+                LOGO MARKS // SELECTED IDENTITIES
+              </p>
+            </div>
+            <span className="px-4 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs font-mono text-white/80 self-start sm:self-auto">
+              • {categories[0]?.pillBadge || '00 MARKS'}
+            </span>
           </div>
-          <span className="px-4 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs font-mono text-white/80 self-start sm:self-auto">
-            • 08 MARKS
-          </span>
-        </div>
 
-        {/* 4x2 Grid of Pure White Rounded Tiles */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6">
-          {UI_CATEGORIES[0].items.map((item, idx) => (
-            <button
-              key={item.id}
-              id={`portfolio-card-${item.id}`}
-              onClick={(e) => openLightbox(UI_CATEGORIES[0].items, idx, e)}
-              className={`group block rounded-3xl overflow-hidden bg-[#121320] border border-white/10 p-3 hover:border-amber-400/50 hover:shadow-xl transition-[border-color,box-shadow,transform,opacity] duration-200 text-left cursor-pointer ${
-                activeItemId === item.id ? 'opacity-0 pointer-events-none' : 'opacity-100'
-              }`}
-            >
-              <div className="aspect-square rounded-2xl overflow-hidden bg-white flex items-center justify-center p-3 relative">
-                <img
-                  src={item.image}
-                  alt={item.title}
-                  className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-500"
-                />
-              </div>
-              <div className="mt-3 px-2 flex items-center justify-between text-xs font-mono">
-                <span className="text-white/60 tracking-wider text-[11px]">{item.subtag}</span>
-                <span className="px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 text-[10px] font-bold">
-                  {item.tag}
-                </span>
-              </div>
-            </button>
-          ))}
-        </div>
-      </section>
+          {/* 4x2 Grid of Pure White Rounded Tiles */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6">
+            {categories[0]?.items.map((item, idx) => (
+              <button
+                key={item.id}
+                id={`portfolio-card-${item.id}`}
+                onClick={(e) => openLightbox(categories[0].items, idx, e)}
+                className={`group block rounded-3xl overflow-hidden bg-[#121320] border border-white/10 p-3 hover:border-amber-400/50 hover:shadow-xl transition-[border-color,box-shadow,transform,opacity] duration-200 text-left cursor-pointer ${
+                  activeItemId === item.id ? 'opacity-0 pointer-events-none' : 'opacity-100'
+                }`}
+              >
+                <div className="aspect-square rounded-2xl overflow-hidden bg-white flex items-center justify-center p-3 relative">
+                  <img
+                    src={item.image}
+                    alt={item.title}
+                    className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-500"
+                  />
+                </div>
+                <div className="mt-3 px-2 flex items-center justify-between text-xs font-mono">
+                  <span className="text-white/60 tracking-wider text-[11px]">{item.subtag}</span>
+                  <span className="px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 text-[10px] font-bold">
+                    {item.tag}
+                  </span>
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* ======================================================== */}
       {/* 4. YELLOW BANNER BREAK: BRANDING                         */}
       {/* ======================================================== */}
-      <div id="branding" className="relative my-12 bg-amber-400 text-ink py-20 px-4 text-center overflow-hidden">
-        <div 
-          className="absolute inset-0 opacity-15 pointer-events-none"
-          style={{
-            backgroundImage: `linear-gradient(#000000 1px, transparent 1px), linear-gradient(90deg, #000000 1px, transparent 1px)`,
-            backgroundSize: '36px 36px'
-          }}
-        />
-        <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-ink text-white text-[11px] font-mono uppercase mb-4">
-          <span>• 02 // BRAND IDENTITY SYSTEMS</span>
-        </div>
-        <h2 className="font-display font-extrabold text-5xl sm:text-7xl md:text-8xl tracking-tight text-white select-none drop-shadow-[0_8px_0_#2b2b4d]">
-          Brand<span className="text-ink">ing</span>
-        </h2>
-      </div>
-
-      {/* ======================================================== */}
-      {/* 5. SECTION 02: BRAND BOARDS                              */}
-      {/* ======================================================== */}
-      <section className="py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10 pb-4 border-b border-white/10">
-          <div>
-            <span className="text-xs font-mono text-amber-400 font-bold block mb-1">02</span>
-            <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-white">
-              Brand Boards
+      {categories[1]?.items.length > 0 && (
+        <>
+          <div id="branding" className="relative my-12 bg-amber-400 text-ink py-20 px-4 text-center overflow-hidden">
+            <div 
+              className="absolute inset-0 opacity-15 pointer-events-none"
+              style={{
+                backgroundImage: `linear-gradient(#000000 1px, transparent 1px), linear-gradient(90deg, #000000 1px, transparent 1px)`,
+                backgroundSize: '36px 36px'
+              }}
+            />
+            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-ink text-white text-[11px] font-mono uppercase mb-4">
+              <span>• 02 // BRAND IDENTITY SYSTEMS</span>
+            </div>
+            <h2 className="font-display font-extrabold text-5xl sm:text-7xl md:text-8xl tracking-tight text-white select-none drop-shadow-[0_8px_0_#2b2b4d]">
+              Brand<span className="text-ink">ing</span>
             </h2>
-            <p className="text-xs font-mono tracking-widest uppercase text-white/50 mt-1">
-              MOCKUPS // STATIONERY • PACKAGING • DIGITAL
-            </p>
           </div>
-          <span className="px-4 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs font-mono text-white/80 self-start sm:self-auto">
-            • 06 SYSTEMS
-          </span>
-        </div>
 
-        {/* 3x2 Grid of Compact, Balanced Brand System Boards */}
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-7 max-w-5xl mx-auto">
-          {UI_CATEGORIES[1].items.map((item, idx) => (
-            <button
-              key={item.id}
-              id={`portfolio-card-${item.id}`}
-              onClick={(e) => openLightbox(UI_CATEGORIES[1].items, idx, e)}
-              className={`group block rounded-3xl overflow-hidden bg-[#121320] border border-white/10 p-2 sm:p-2.5 hover:border-amber-400/50 hover:shadow-2xl transition-[border-color,box-shadow,transform,opacity] duration-200 text-left cursor-pointer ${
-                activeItemId === item.id ? 'opacity-0 pointer-events-none' : 'opacity-100'
-              }`}
-            >
-              <div className="aspect-[745/1330] rounded-2xl overflow-hidden bg-black/40 relative">
-                <img
-                  src={item.image}
-                  alt={item.title}
-                  className="w-full h-full object-contain group-hover:scale-102 transition-transform duration-500"
-                />
+          {/* 5. SECTION 02: BRAND BOARDS */}
+          <section className="py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10 pb-4 border-b border-white/10">
+              <div>
+                <span className="text-xs font-mono text-amber-400 font-bold block mb-1">02</span>
+                <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-white">
+                  Brand Boards
+                </h2>
+                <p className="text-xs font-mono tracking-widest uppercase text-white/50 mt-1">
+                  MOCKUPS // STATIONERY • PACKAGING • DIGITAL
+                </p>
               </div>
-            </button>
-          ))}
-        </div>
-      </section>
+              <span className="px-4 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs font-mono text-white/80 self-start sm:self-auto">
+                • {categories[1]?.pillBadge || '00 SYSTEMS'}
+              </span>
+            </div>
+
+            {/* 3x2 Grid of Compact, Balanced Brand System Boards */}
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-7 max-w-5xl mx-auto">
+              {categories[1]?.items.map((item, idx) => (
+                <button
+                  key={item.id}
+                  id={`portfolio-card-${item.id}`}
+                  onClick={(e) => openLightbox(categories[1].items, idx, e)}
+                  className={`group block rounded-3xl overflow-hidden bg-[#121320] border border-white/10 p-2 sm:p-2.5 hover:border-amber-400/50 hover:shadow-2xl transition-[border-color,box-shadow,transform,opacity] duration-200 text-left cursor-pointer ${
+                    activeItemId === item.id ? 'opacity-0 pointer-events-none' : 'opacity-100'
+                  }`}
+                >
+                  <div className="aspect-[745/1330] rounded-2xl overflow-hidden bg-black/40 relative">
+                    <img
+                      src={item.image}
+                      alt={item.title}
+                      className="w-full h-full object-contain group-hover:scale-102 transition-transform duration-500"
+                    />
+                  </div>
+                </button>
+              ))}
+            </div>
+          </section>
+        </>
+      )}
 
       {/* ======================================================== */}
       {/* 6. SECTION 03: SOCIAL MEDIA CREATIVES                    */}
       {/* ======================================================== */}
-      <section id="social" className="py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto border-t border-white/5">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8 pb-4 border-b border-white/10">
-          <div>
-            <span className="text-xs font-mono text-amber-400 font-bold block mb-1">03</span>
-            <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-white">
-              Social Media Creatives
-            </h2>
-            <p className="text-xs font-mono tracking-widest uppercase text-white/50 mt-1">
-              FEED // POSTS • STORIES • REELS • THUMBNAILS
-            </p>
+      {categories[2]?.items.length > 0 && (
+        <section id="social" className="py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto border-t border-white/5">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8 pb-4 border-b border-white/10">
+            <div>
+              <span className="text-xs font-mono text-amber-400 font-bold block mb-1">03</span>
+              <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-white">
+                Social Media Creatives
+              </h2>
+              <p className="text-xs font-mono tracking-widest uppercase text-white/50 mt-1">
+                FEED // POSTS • STORIES • REELS • THUMBNAILS
+              </p>
+            </div>
+            <span className="px-4 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs font-mono text-white/80 self-start sm:self-auto">
+              • {categories[2]?.pillBadge || '00 LIVE SLOTS'}
+            </span>
           </div>
-          <span className="px-4 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs font-mono text-white/80 self-start sm:self-auto">
-            • 14 LIVE SLOTS
-          </span>
-        </div>
 
-        {/* Filter Pills from ui.jpeg */}
-        <div className="flex flex-wrap items-center gap-2 mb-10">
-          {(['ALL', 'POSTS', 'STORIES', 'REELS', 'THUMBNAILS'] as const).map((tab) => (
-            <button
-              key={tab}
-              onClick={() => setActiveTab(tab)}
-              className={`px-4 py-1.5 rounded-full text-xs font-mono tracking-wider transition-all ${
-                activeTab === tab
-                  ? 'bg-amber-400 text-ink font-bold shadow-md'
-                  : 'bg-white/5 text-white/70 hover:bg-white/10'
-              }`}
-            >
-              {tab}
-            </button>
-          ))}
-        </div>
+          {/* Filter Pills from ui.jpeg */}
+          <div className="flex flex-wrap items-center gap-2 mb-10">
+            {(['ALL', 'POSTS', 'STORIES', 'REELS', 'THUMBNAILS'] as const).map((tab) => (
+              <button
+                key={tab}
+                onClick={() => setActiveTab(tab)}
+                className={`px-4 py-1.5 rounded-full text-xs font-mono tracking-wider transition-all ${
+                  activeTab === tab
+                    ? 'bg-amber-400 text-ink font-bold shadow-md'
+                    : 'bg-white/5 text-white/70 hover:bg-white/10'
+                }`}
+              >
+                {tab}
+              </button>
+            ))}
+          </div>
 
-        {/* 4x4 Grid of Phone/Post Frames */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6 max-w-6xl mx-auto">
-          {UI_CATEGORIES[2].items.map((item, idx) => (
-            <button
-              key={item.id}
-              id={`portfolio-card-${item.id}`}
-              onClick={(e) => openLightbox(UI_CATEGORIES[2].items, idx, e)}
-              className={`group block rounded-3xl overflow-hidden bg-[#121320] border border-white/10 p-2 sm:p-3 hover:border-amber-400/50 hover:shadow-xl transition-[border-color,box-shadow,transform,opacity] duration-200 text-left cursor-pointer ${
-                activeItemId === item.id ? 'opacity-0 pointer-events-none' : 'opacity-100'
-              }`}
-            >
-              {/* Instagram Phone Mock Frame */}
-              <div className="rounded-2xl overflow-hidden bg-[#0c0d15] border border-white/5 flex flex-col">
-                {/* Simulated Post Top Bar */}
-                <div className="px-3 py-2 flex items-center justify-between text-[11px] text-white/80 border-b border-white/5">
-                  <span className="font-mono">{item.handle || '@yashchourey'}</span>
-                  <span>•••</span>
-                </div>
-                {/* Post Image */}
-                <div className="aspect-[4/5] overflow-hidden bg-black relative">
-                  <img
-                    src={item.image}
-                    alt={item.title}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                  />
-                </div>
-                {/* Simulated Post Bottom Action Bar */}
-                <div className="px-3 py-2 flex items-center justify-between text-[11px] text-white/60">
-                  <div className="flex items-center gap-2">
-                    <span>♡</span>
-                    <span>💬</span>
-                    <span>↗</span>
+          {/* 4x4 Grid of Phone/Post Frames */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6 max-w-6xl mx-auto">
+            {categories[2]?.items.map((item, idx) => (
+              <button
+                key={item.id}
+                id={`portfolio-card-${item.id}`}
+                onClick={(e) => openLightbox(categories[2].items, idx, e)}
+                className={`group block rounded-3xl overflow-hidden bg-[#121320] border border-white/10 p-2 sm:p-3 hover:border-amber-400/50 hover:shadow-xl transition-[border-color,box-shadow,transform,opacity] duration-200 text-left cursor-pointer ${
+                  activeItemId === item.id ? 'opacity-0 pointer-events-none' : 'opacity-100'
+                }`}
+              >
+                {/* Instagram Phone Mock Frame */}
+                <div className="rounded-2xl overflow-hidden bg-[#0c0d15] border border-white/5 flex flex-col">
+                  {/* Simulated Post Top Bar */}
+                  <div className="px-3 py-2 flex items-center justify-between text-[11px] text-white/80 border-b border-white/5">
+                    <span className="font-mono">{item.handle || '@yashchourey'}</span>
+                    <span>•••</span>
                   </div>
-                  <span className="text-[10px] font-mono">{item.likes} likes</span>
+                  {/* Post Image */}
+                  <div className="aspect-[4/5] overflow-hidden bg-black relative">
+                    <img
+                      src={item.image}
+                      alt={item.title}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
+                  </div>
+                  {/* Simulated Post Bottom Action Bar */}
+                  <div className="px-3 py-2 flex items-center justify-between text-[11px] text-white/60">
+                    <div className="flex items-center gap-2">
+                      <span>♡</span>
+                      <span>💬</span>
+                      <span>↗</span>
+                    </div>
+                    <span className="text-[10px] font-mono">{item.likes} likes</span>
+                  </div>
                 </div>
-              </div>
-            </button>
-          ))}
-        </div>
-      </section>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* ======================================================== */}
       {/* 7. YELLOW BANNER BREAK: THUMBNAILS                       */}
       {/* ======================================================== */}
-      <div id="thumbnails" className="relative my-12 bg-amber-400 text-ink py-20 px-4 text-center overflow-hidden">
-        <div 
-          className="absolute inset-0 opacity-15 pointer-events-none"
-          style={{
-            backgroundImage: `linear-gradient(#000000 1px, transparent 1px), linear-gradient(90deg, #000000 1px, transparent 1px)`,
-            backgroundSize: '36px 36px'
-          }}
-        />
-        <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-ink text-white text-[11px] font-mono uppercase mb-4">
-          <span>• 04 // THUMBNAIL DESIGN</span>
-        </div>
-        <h2 className="font-display font-extrabold text-5xl sm:text-7xl md:text-8xl tracking-tight text-white select-none drop-shadow-[0_8px_0_#2b2b4d]">
-          Thumb<span className="text-[#05c46b]">nails</span>
-        </h2>
-      </div>
-
-      {/* ======================================================== */}
-      {/* 8. SECTION 04: THUMBNAILS (16:9 Grid)                    */}
-      {/* ======================================================== */}
-      <section className="py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10 pb-4 border-b border-white/10">
-          <div>
-            <span className="text-xs font-mono text-amber-400 font-bold block mb-1">04</span>
-            <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-white">
-              Thumbnails
+      {categories[3]?.items.length > 0 && (
+        <>
+          <div id="thumbnails" className="relative my-12 bg-amber-400 text-ink py-20 px-4 text-center overflow-hidden">
+            <div 
+              className="absolute inset-0 opacity-15 pointer-events-none"
+              style={{
+                backgroundImage: `linear-gradient(#000000 1px, transparent 1px), linear-gradient(90deg, #000000 1px, transparent 1px)`,
+                backgroundSize: '36px 36px'
+              }}
+            />
+            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-ink text-white text-[11px] font-mono uppercase mb-4">
+              <span>• 04 // THUMBNAIL DESIGN</span>
+            </div>
+            <h2 className="font-display font-extrabold text-5xl sm:text-7xl md:text-8xl tracking-tight text-white select-none drop-shadow-[0_8px_0_#2b2b4d]">
+              Thumb<span className="text-[#05c46b]">nails</span>
             </h2>
-            <p className="text-xs font-mono tracking-widest uppercase text-white/50 mt-1">
-              CLICK-WORTHY COVERS // 16:9 • 1920×1080
-            </p>
           </div>
-          <span className="px-4 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs font-mono text-white/80 self-start sm:self-auto">
-            • 04 SLOTS
-          </span>
-        </div>
 
-        {/* 2x2 Grid of 16:9 Cinematic Video Thumbnails */}
-        <div className="grid sm:grid-cols-2 gap-6 sm:gap-8">
-          {UI_CATEGORIES[3].items.map((item, idx) => (
-            <button
-              key={item.id}
-              id={`portfolio-card-${item.id}`}
-              onClick={(e) => openLightbox(UI_CATEGORIES[3].items, idx, e)}
-              className={`group block rounded-3xl overflow-hidden bg-[#121320] border border-white/10 p-3 hover:border-amber-400/50 hover:shadow-2xl transition-[border-color,box-shadow,transform,opacity] duration-200 text-left cursor-pointer ${
-                activeItemId === item.id ? 'opacity-0 pointer-events-none' : 'opacity-100'
-              }`}
-            >
-              <div className="aspect-video rounded-2xl overflow-hidden bg-black relative">
-                <img
-                  src={item.image}
-                  alt={item.title}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
-                />
+          {/* 8. SECTION 04: THUMBNAILS (16:9 Grid) */}
+          <section className="py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10 pb-4 border-b border-white/10">
+              <div>
+                <span className="text-xs font-mono text-amber-400 font-bold block mb-1">04</span>
+                <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-white">
+                  Thumbnails
+                </h2>
+                <p className="text-xs font-mono tracking-widest uppercase text-white/50 mt-1">
+                  CLICK-WORTHY COVERS // 16:9 • 1920×1080
+                </p>
               </div>
-              <div className="mt-3 px-2 flex items-center justify-between text-xs font-mono">
-                <span className="text-white/60 tracking-wider text-[11px]">{item.subtag}</span>
-                <span className="px-2.5 py-0.5 rounded-full bg-amber-400 text-ink text-[10px] font-bold">
-                  {item.tag}
-                </span>
-              </div>
-            </button>
-          ))}
-        </div>
-      </section>
+              <span className="px-4 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs font-mono text-white/80 self-start sm:self-auto">
+                • {categories[3]?.pillBadge || '00 SLOTS'}
+              </span>
+            </div>
+
+            {/* 2x2 Grid of 16:9 Cinematic Video Thumbnails */}
+            <div className="grid sm:grid-cols-2 gap-6 sm:gap-8">
+              {categories[3]?.items.map((item, idx) => (
+                <button
+                  key={item.id}
+                  id={`portfolio-card-${item.id}`}
+                  onClick={(e) => openLightbox(categories[3].items, idx, e)}
+                  className={`group block rounded-3xl overflow-hidden bg-[#121320] border border-white/10 p-3 hover:border-amber-400/50 hover:shadow-2xl transition-[border-color,box-shadow,transform,opacity] duration-200 text-left cursor-pointer ${
+                    activeItemId === item.id ? 'opacity-0 pointer-events-none' : 'opacity-100'
+                  }`}
+                >
+                  <div className="aspect-video rounded-2xl overflow-hidden bg-black relative">
+                    <img
+                      src={item.image}
+                      alt={item.title}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                    />
+                  </div>
+                  <div className="mt-3 px-2 flex items-center justify-between text-xs font-mono">
+                    <span className="text-white/60 tracking-wider text-[11px]">{item.subtag}</span>
+                    <span className="px-2.5 py-0.5 rounded-full bg-amber-400 text-ink text-[10px] font-bold">
+                      {item.tag}
+                    </span>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </section>
+        </>
+      )}
 
       {/* ======================================================== */}
       {/* 9. PURPLE BANNER BREAK: A+ CONTENT                       */}
       {/* ======================================================== */}
-      <div id="aplus" className="relative my-12 bg-[#3f3b77] text-white py-20 px-4 text-center overflow-hidden">
-        <div 
-          className="absolute inset-0 opacity-15 pointer-events-none"
-          style={{
-            backgroundImage: `linear-gradient(#ffffff 1px, transparent 1px), linear-gradient(90deg, #ffffff 1px, transparent 1px)`,
-            backgroundSize: '36px 36px'
-          }}
-        />
-        <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-black/40 text-white text-[11px] font-mono uppercase mb-4">
-          <span>• 05 // AMAZON LISTING • A+ CONTENT</span>
-        </div>
-        <h2 className="font-display font-extrabold text-5xl sm:text-7xl md:text-8xl tracking-tight text-white select-none drop-shadow-[0_8px_0_#1b183a]">
-          A+ <span className="text-amber-400">Content</span>
-        </h2>
-      </div>
-
-      {/* ======================================================== */}
-      {/* 10. SECTION 05: A+ CONTENT                               */}
-      {/* ======================================================== */}
-      <section className="py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10 pb-4 border-b border-white/10">
-          <div>
-            <span className="text-xs font-mono text-amber-400 font-bold block mb-1">05</span>
-            <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-white">
-              A+ Content
+      {categories[4]?.items.length > 0 && (
+        <>
+          <div id="aplus" className="relative my-12 bg-[#3f3b77] text-white py-20 px-4 text-center overflow-hidden">
+            <div 
+              className="absolute inset-0 opacity-15 pointer-events-none"
+              style={{
+                backgroundImage: `linear-gradient(#ffffff 1px, transparent 1px), linear-gradient(90deg, #ffffff 1px, transparent 1px)`,
+                backgroundSize: '36px 36px'
+              }}
+            />
+            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-black/40 text-white text-[11px] font-mono uppercase mb-4">
+              <span>• 05 // AMAZON LISTING • A+ CONTENT</span>
+            </div>
+            <h2 className="font-display font-extrabold text-5xl sm:text-7xl md:text-8xl tracking-tight text-white select-none drop-shadow-[0_8px_0_#1b183a]">
+              A+ <span className="text-amber-400">Content</span>
             </h2>
-            <p className="text-xs font-mono tracking-widest uppercase text-white/50 mt-1">
-              AMAZON PRODUCT LISTING // MODULE SLOTS • REAL RATIOS
-            </p>
           </div>
-          <span className="px-4 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs font-mono text-white/80 self-start sm:self-auto">
-            • 03 MODULE TYPES
-          </span>
-        </div>
 
-        {/* 4x2 Grid of Product Module Cards */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6 max-w-5xl mx-auto">
-          {UI_CATEGORIES[4].items.map((item, idx) => (
-            <button
-              key={item.id}
-              id={`portfolio-card-${item.id}`}
-              onClick={(e) => openLightbox(UI_CATEGORIES[4].items, idx, e)}
-              className={`group block rounded-3xl overflow-hidden bg-[#121320] border border-white/10 p-2 sm:p-2.5 hover:border-amber-400/50 hover:shadow-xl transition-[border-color,box-shadow,transform,opacity] duration-200 text-left cursor-pointer ${
-                activeItemId === item.id ? 'opacity-0 pointer-events-none' : 'opacity-100'
-              }`}
-            >
-              <div className="aspect-[570/980] rounded-2xl overflow-hidden bg-black relative">
-                <img
-                  src={item.image}
-                  alt={item.title}
-                  className="w-full h-full object-contain group-hover:scale-102 transition-transform duration-500"
-                />
+          {/* 10. SECTION 05: A+ CONTENT */}
+          <section className="py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10 pb-4 border-b border-white/10">
+              <div>
+                <span className="text-xs font-mono text-amber-400 font-bold block mb-1">05</span>
+                <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-white">
+                  A+ Content
+                </h2>
+                <p className="text-xs font-mono tracking-widest uppercase text-white/50 mt-1">
+                  AMAZON PRODUCT LISTING // MODULE SLOTS • REAL RATIOS
+                </p>
               </div>
-              <div className="mt-2.5 px-1.5 flex items-center justify-between text-xs font-mono">
-                <span className="text-white/60 tracking-wider text-[11px]">{item.subtag}</span>
-                <span className="px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 text-[10px] font-bold">
-                  {item.tag}
-                </span>
-              </div>
-            </button>
-          ))}
-        </div>
-      </section>
+              <span className="px-4 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs font-mono text-white/80 self-start sm:self-auto">
+                • {categories[4]?.pillBadge || '00 MODULE TYPES'}
+              </span>
+            </div>
+
+            {/* 4x2 Grid of Product Module Cards */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6 max-w-5xl mx-auto">
+              {categories[4]?.items.map((item, idx) => (
+                <button
+                  key={item.id}
+                  id={`portfolio-card-${item.id}`}
+                  onClick={(e) => openLightbox(categories[4].items, idx, e)}
+                  className={`group block rounded-3xl overflow-hidden bg-[#121320] border border-white/10 p-2 sm:p-2.5 hover:border-amber-400/50 hover:shadow-xl transition-[border-color,box-shadow,transform,opacity] duration-200 text-left cursor-pointer ${
+                    activeItemId === item.id ? 'opacity-0 pointer-events-none' : 'opacity-100'
+                  }`}
+                >
+                  <div className="aspect-[570/980] rounded-2xl overflow-hidden bg-black relative">
+                    <img
+                      src={item.image}
+                      alt={item.title}
+                      className="w-full h-full object-contain group-hover:scale-102 transition-transform duration-500"
+                    />
+                  </div>
+                  <div className="mt-2.5 px-1.5 flex items-center justify-between text-xs font-mono">
+                    <span className="text-white/60 tracking-wider text-[11px]">{item.subtag}</span>
+                    <span className="px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 text-[10px] font-bold">
+                      {item.tag}
+                    </span>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </section>
+        </>
+      )}
 
       {/* ======================================================== */}
       {/* 11. YELLOW BANNER BREAK: BANNERS                         */}
       {/* ======================================================== */}
-      <div id="banners" className="relative my-12 bg-amber-400 text-ink py-20 px-4 text-center overflow-hidden">
-        <div 
-          className="absolute inset-0 opacity-15 pointer-events-none"
-          style={{
-            backgroundImage: `linear-gradient(#000000 1px, transparent 1px), linear-gradient(90deg, #000000 1px, transparent 1px)`,
-            backgroundSize: '36px 36px'
-          }}
-        />
-        <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-ink text-white text-[11px] font-mono uppercase mb-4">
-          <span>• 06 // WEB & AD BANNERS</span>
-        </div>
-        <h2 className="font-display font-extrabold text-5xl sm:text-7xl md:text-8xl tracking-tight text-white select-none drop-shadow-[0_8px_0_#2b2b4d]">
-          Banner<span className="text-[#05c46b]">s</span>
-        </h2>
-      </div>
-
-      {/* ======================================================== */}
-      {/* 12. SECTION 06: BANNERS (Ultra-wide billboard cards)     */}
-      {/* ======================================================== */}
-      <section className="py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto pb-32">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10 pb-4 border-b border-white/10">
-          <div>
-            <span className="text-xs font-mono text-amber-400 font-bold block mb-1">06</span>
-            <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-white">
-              Banners
+      {categories[5]?.items.length > 0 && (
+        <>
+          <div id="banners" className="relative my-12 bg-amber-400 text-ink py-20 px-4 text-center overflow-hidden">
+            <div 
+              className="absolute inset-0 opacity-15 pointer-events-none"
+              style={{
+                backgroundImage: `linear-gradient(#000000 1px, transparent 1px), linear-gradient(90deg, #000000 1px, transparent 1px)`,
+                backgroundSize: '36px 36px'
+              }}
+            />
+            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-ink text-white text-[11px] font-mono uppercase mb-4">
+              <span>• 06 // WEB & AD BANNERS</span>
+            </div>
+            <h2 className="font-display font-extrabold text-5xl sm:text-7xl md:text-8xl tracking-tight text-white select-none drop-shadow-[0_8px_0_#2b2b4d]">
+              Banner<span className="text-[#05c46b]">s</span>
             </h2>
-            <p className="text-xs font-mono tracking-widest uppercase text-white/50 mt-1">
-              WEBSITE HERO // AD BANNERS • 1920×820
-            </p>
           </div>
-          <span className="px-4 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs font-mono text-white/80 self-start sm:self-auto">
-            • 02 SLOTS
-          </span>
-        </div>
 
-        {/* Stack of Ultra-wide Banners */}
-        <div className="space-y-8">
-          {UI_CATEGORIES[5].items.map((item, idx) => (
-            <button
-              key={item.id}
-              id={`portfolio-card-${item.id}`}
-              onClick={(e) => openLightbox(UI_CATEGORIES[5].items, idx, e)}
-              className={`group block w-full rounded-3xl overflow-hidden bg-[#121320] border border-white/10 p-3 sm:p-4 hover:border-amber-400/50 hover:shadow-2xl transition-[border-color,box-shadow,transform,opacity] duration-200 text-left cursor-pointer ${
-                activeItemId === item.id ? 'opacity-0 pointer-events-none' : 'opacity-100'
-              }`}
-            >
-              <div className="aspect-[1920/820] rounded-2xl overflow-hidden bg-black relative">
-                <img
-                  src={item.image}
-                  alt={item.title}
-                  className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-700"
-                />
+          {/* 12. SECTION 06: BANNERS (Ultra-wide billboard cards) */}
+          <section className="py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto pb-32">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10 pb-4 border-b border-white/10">
+              <div>
+                <span className="text-xs font-mono text-amber-400 font-bold block mb-1">06</span>
+                <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-white">
+                  Banners
+                </h2>
+                <p className="text-xs font-mono tracking-widest uppercase text-white/50 mt-1">
+                  WEBSITE HERO // AD BANNERS • 1920×820
+                </p>
               </div>
-              <div className="mt-3 px-2 flex items-center justify-between text-xs font-mono">
-                <span className="text-white/60 tracking-wider text-[11px]">{item.subtag}</span>
-                <span className="px-2.5 py-0.5 rounded-full bg-amber-400 text-ink text-[10px] font-bold">
-                  {item.tag}
+              <span className="px-4 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs font-mono text-white/80 self-start sm:self-auto">
+                • {categories[5]?.pillBadge || '00 SLOTS'}
+              </span>
+            </div>
+
+            {/* Stack of Ultra-wide Banners */}
+            <div className="space-y-8">
+              {categories[5]?.items.map((item, idx) => (
+                <button
+                  key={item.id}
+                  id={`portfolio-card-${item.id}`}
+                  onClick={(e) => openLightbox(categories[5].items, idx, e)}
+                  className={`group block w-full rounded-3xl overflow-hidden bg-[#121320] border border-white/10 p-3 sm:p-4 hover:border-amber-400/50 hover:shadow-2xl transition-[border-color,box-shadow,transform,opacity] duration-200 text-left cursor-pointer ${
+                    activeItemId === item.id ? 'opacity-0 pointer-events-none' : 'opacity-100'
+                  }`}
+                >
+                  <div className="aspect-[1920/820] rounded-2xl overflow-hidden bg-black relative">
+                    <img
+                      src={item.image}
+                      alt={item.title}
+                      className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-700"
+                    />
+                  </div>
+                  <div className="mt-3 px-2 flex items-center justify-between text-xs font-mono">
+                    <span className="text-white/60 tracking-wider text-[11px]">{item.subtag}</span>
+                    <span className="px-2.5 py-0.5 rounded-full bg-amber-400 text-ink text-[10px] font-bold">
+                      {item.tag}
+                    </span>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </section>
+        </>
+      )}
+
+      {/* ======================================================== */}
+      {/* 13. DYNAMIC SECTIONS: NEW ADMIN CATEGORIES (e.g. Ads)     */}
+      {/* ======================================================== */}
+      {customCategories.map((cat, idx) => {
+        const bannerBgs = [
+          'bg-gradient-to-r from-emerald-950 via-[#0e2a22] to-emerald-950',
+          'bg-gradient-to-r from-[#20183b] via-[#2d2252] to-[#20183b]',
+          'bg-gradient-to-r from-[#1b2238] via-[#242e4c] to-[#1b2238]',
+        ]
+        const bgClass = bannerBgs[idx % bannerBgs.length]
+
+        return (
+          <div key={cat.id} id={cat.id} className="border-t border-white/5">
+            {/* Category Banner Break */}
+            <div className={`relative my-12 ${bgClass} text-white py-20 px-4 text-center overflow-hidden border-y border-white/10`}>
+              <div 
+                className="absolute inset-0 opacity-15 pointer-events-none"
+                style={{
+                  backgroundImage: `linear-gradient(#ffffff 1px, transparent 1px), linear-gradient(90deg, #ffffff 1px, transparent 1px)`,
+                  backgroundSize: '36px 36px'
+                }}
+              />
+              <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-black/40 text-white text-[11px] font-mono uppercase mb-4 border border-white/10">
+                <span>• {cat.sectionNum} // {cat.title.toUpperCase()}</span>
+              </div>
+              <h2 className="font-display font-extrabold text-5xl sm:text-7xl md:text-8xl tracking-tight text-white select-none drop-shadow-[0_8px_0_#0a0b12]">
+                {cat.title}
+              </h2>
+            </div>
+
+            {/* Category Grid Section */}
+            <section className="py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10 pb-4 border-b border-white/10">
+                <div>
+                  <span className="text-xs font-mono text-amber-400 font-bold block mb-1">
+                    {cat.sectionNum}
+                  </span>
+                  <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-white">
+                    {cat.title}
+                  </h2>
+                  <p className="text-xs font-mono tracking-widest uppercase text-white/50 mt-1">
+                    {cat.subtitle}
+                  </p>
+                </div>
+                <span className="px-4 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs font-mono text-white/80 self-start sm:self-auto">
+                  • {cat.pillBadge}
                 </span>
               </div>
-            </button>
-          ))}
+
+              {/* Responsive Artwork Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8 max-w-6xl mx-auto">
+                {cat.items.map((item, itemIdx) => (
+                  <button
+                    key={item.id}
+                    id={`portfolio-card-${item.id}`}
+                    onClick={(e) => openLightbox(cat.items, itemIdx, e)}
+                    className={`group block rounded-3xl overflow-hidden bg-[#121320] border border-white/10 p-3 hover:border-amber-400/50 hover:shadow-2xl transition-[border-color,box-shadow,transform,opacity] duration-200 text-left cursor-pointer ${
+                      activeItemId === item.id ? 'opacity-0 pointer-events-none' : 'opacity-100'
+                    }`}
+                  >
+                    <div className="aspect-[4/3] rounded-2xl overflow-hidden bg-black/60 relative flex items-center justify-center p-2">
+                      <img
+                        src={item.image}
+                        alt={item.title}
+                        className="w-full h-full object-contain group-hover:scale-103 transition-transform duration-500"
+                      />
+                    </div>
+                    <div className="mt-3 px-2 flex items-center justify-between text-xs font-mono">
+                      <span className="text-white/80 font-medium tracking-wide truncate max-w-[200px]">
+                        {item.title}
+                      </span>
+                      <span className="px-2.5 py-0.5 rounded-full bg-amber-400 text-ink text-[10px] font-bold shrink-0">
+                        {item.tag || 'WORK'}
+                      </span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </section>
+          </div>
+        )
+      })}
+
+      {/* Empty State when no artworks exist */}
+      {allSections.length === 0 && (
+        <div className="py-32 text-center text-white/50 font-mono text-sm max-w-md mx-auto px-4">
+          <p className="text-white text-base font-display font-semibold">No artworks published yet</p>
+          <p className="mt-2 text-xs text-white/40">
+            Sign in to the Admin panel to add your logos, branding boards, social creatives, and more.
+          </p>
         </div>
-      </section>
+      )}
 
       {/* ======================================================== */}
-      {/* 13. BOTTOM BAR (Directly from ui.jpeg footer)             */}
+      {/* 14. BOTTOM BAR (Directly from ui.jpeg footer)             */}
       {/* ======================================================== */}
       <footer className="border-t border-white/10 py-6 px-4 sm:px-8 bg-black/60">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-mono text-white/60">

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { cn } from '@/lib/utils'
 import { useIsMobile } from '@/hooks/useMediaQuery'
@@ -11,12 +11,34 @@ const navItems = [
 
 export default function Navbar() {
   const location = useLocation()
+  const navigate = useNavigate()
   const isMobile = useIsMobile()
   const [scrolled, setScrolled] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
 
   // Determine if we're on the homepage (hero has dark bg)
   const isHome = location.pathname === '/'
+
+  const handleLetsTalk = (e: React.MouseEvent) => {
+    e.preventDefault()
+    if (mobileOpen) setMobileOpen(false)
+
+    const scrollToContact = () => {
+      const el = document.getElementById('contact')
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        window.history.pushState(null, '', '/#contact')
+        return true
+      }
+      return false
+    }
+
+    if (location.pathname === '/') {
+      scrollToContact()
+    } else {
+      navigate('/#contact')
+    }
+  }
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 60)
@@ -123,17 +145,18 @@ export default function Navbar() {
 
           {/* CTA + Mobile Toggle */}
           <div className="flex items-center gap-3">
-            <Link
-              to="/#contact"
+            <a
+              href="/#contact"
+              onClick={handleLetsTalk}
               className={cn(
-                'hidden sm:inline-flex text-sm font-medium px-5 py-2 rounded-full transition-all duration-300',
+                'hidden sm:inline-flex text-sm font-medium px-5 py-2 rounded-full transition-all duration-300 cursor-pointer',
                 scrolled || !isHome
                   ? 'bg-accent text-white hover:bg-accent-dark'
                   : 'bg-white/90 text-ink hover:bg-white'
               )}
             >
               Let's Talk
-            </Link>
+            </a>
 
             {/* Mobile hamburger */}
             <button
@@ -206,13 +229,13 @@ export default function Navbar() {
                 transition={{ delay: 0.3, duration: 0.4 }}
                 className="mt-8"
               >
-                <Link
-                  to="/#contact"
-                  onClick={() => setMobileOpen(false)}
-                  className="bg-accent text-white px-8 py-3 rounded-full text-lg font-medium hover:bg-accent-dark transition-colors"
+                <a
+                  href="/#contact"
+                  onClick={handleLetsTalk}
+                  className="bg-accent text-white px-8 py-3 rounded-full text-lg font-medium hover:bg-accent-dark transition-colors cursor-pointer"
                 >
                   Let's Talk
-                </Link>
+                </a>
               </motion.div>
             </nav>
           </motion.div>

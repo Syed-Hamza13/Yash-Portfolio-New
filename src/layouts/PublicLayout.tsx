@@ -50,17 +50,22 @@ export default function PublicLayout() {
     prevPathRef.current = location.pathname
   }, [location.pathname])
 
-  // Handle hash navigation
+  // Scroll to hash target
+  const scrollToHash = () => {
+    if (!location.hash) return
+    const el = document.querySelector(location.hash)
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }
+
+  // Handle hash navigation (direct load or same-page change)
   useEffect(() => {
     if (location.hash) {
-      const el = document.querySelector(location.hash)
-      if (el) {
-        setTimeout(() => {
-          el.scrollIntoView({ behavior: 'smooth', block: 'start' })
-        }, 300)
-      }
+      const timer = setTimeout(scrollToHash, 150)
+      return () => clearTimeout(timer)
     }
-  }, [location.hash, location.pathname])
+  }, [location.hash])
 
   if (loading) {
     return (
@@ -79,9 +84,7 @@ export default function PublicLayout() {
           initial={false}
           custom={direction}
           onExitComplete={() => {
-            if (!location.hash) {
-              window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
-            }
+            window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
           }}
         >
           <motion.div
@@ -91,6 +94,11 @@ export default function PublicLayout() {
             initial="enter"
             animate="center"
             exit="exit"
+            onAnimationComplete={() => {
+              if (location.hash) {
+                setTimeout(scrollToHash, 50)
+              }
+            }}
             className="w-full"
           >
             {outlet}
